@@ -140,3 +140,96 @@ and $7,500 of 2026 Roth room expires 2027-04-15.
 `query1.finance.yahoo.com` and `stooq.com` were added to the BoschVision
 allowlist to run this. Stooq turned out to be behind a JS challenge and is
 unusable; Yahoo supplied the data. The Yahoo host is worth keeping.
+
+---
+
+# Walk-forward addendum — 2026-12-02
+
+Waldo asked for a proper in-sample / out-of-sample walk-forward.
+
+## The design problem, stated first
+
+**Vanilla ORB has no parameters to fit.** 15-minute range, first break, stop
+at the opposite end, flat at the close — it is fully specified. A walk-forward
+on it is just two subsamples, not a validation.
+
+What needs walk-forwarding is the post's actual claim: *"the edge is entirely
+in what it refuses to trade."* So: fit a refusal rule in-sample, freeze it,
+measure out-of-sample. Pre-specified filter family of 648 combinations —
+opening-range width band, direction, break-time cutoff, overnight-gap size,
+prior-day trend alignment. Thresholds (width percentiles, gap median) are fit
+on training data only. Minimum 20 in-sample trades to be eligible.
+
+## Result 1 — the unfiltered strategy is negative in 6 of 6 subsamples
+
+| split | in-sample | out-of-sample |
+|---|---|---|
+| 50/50 | −0.120R (n=120) | −0.157R (n=119) |
+| fold 1 | −0.025R (n=60) | −0.216R (n=60) |
+| fold 2 | −0.120R (n=120) | −0.246R (n=59) |
+| fold 3 | −0.162R (n=179) | −0.068R (n=60) |
+
+Every subsample negative. Also negative in all 3 months and all 4 symbols.
+
+## Result 2 — fitting a filter in-sample did not transfer
+
+| fold | best IS filter | in-sample | **out-of-sample** | OOS percentile | IS→OOS rank corr |
+|---|---|---|---|---|---|
+| 50/50 | narrow OR, short, small gap | +0.494R (t=1.33) | **−0.511R** (n=6) | 22nd | +0.269 |
+| 1 | break<11:00, large gap | +0.207R (t=0.58) | **−0.526R** (t=−2.93) | 7th | **−0.413** |
+| 2 | narrow OR, short, small gap | +0.494R (t=1.33) | **−0.401R** (n=5) | 59th | +0.068 |
+| 3 | short, small gap, against trend | +0.363R (t=1.05) | **+0.638R** (n=5) | 98th | +0.319 |
+
+Mean out-of-sample across the three anchored folds: **−0.096R**. Two of three
+negative. In fold 1 the rank correlation is *negative* (−0.413): choosing the
+best in-sample filter was actively worse than choosing at random.
+
+The one fold that worked (fold 3) selected **5 out-of-sample trades**. The
+filters that look best in-sample are the ones that trade rarest — that is the
+signature of fitting noise, not of finding a refusal rule.
+
+Across the whole filter family, only **4%–43%** of filters were profitable
+out-of-sample depending on fold, with a mean of −0.05R to −0.46R.
+
+## Correction to the 2026-12-01 note
+
+That note said the strategy "loses before it pays anything." The point
+estimate is negative everywhere, but it is **not statistically significant**:
+
+- pooled expectancy −0.138R, **t = −1.58**
+- bootstrap 95% CI **−0.302R to +0.038R — includes zero**
+
+The correct statement is: *no evidence of the claimed edge, with a negative
+point estimate in every subsample tested.* Not: *proven to lose.* The
+consistency across 6 of 6 subsamples is the informative part, not the
+magnitude.
+
+One sub-result does clear significance: the **long side** is −0.332R,
+t = −2.82 (n=113), while shorts are flat at +0.035R, t = +0.28. Treat with
+mild multiple-comparison caution — it is one of several breakdowns reported.
+
+## What this does and does not establish
+
+**Does:** a 648-rule search for a profitable refusal filter, fit in-sample and
+frozen, failed to produce out-of-sample edge on this data. The post's
+mechanism is exactly the kind that produces impressive in-sample numbers and
+does not transfer.
+
+**Does not:** test the author's actual filter, which is private. His specific
+rule could work. This shows how hard it is to find one that survives honest
+validation, not that none exists.
+
+## Contrast with Apex, for calibration
+
+The Apex futures walk-forward (`apex-walk-forward-2026-11-10.md`) chose the
+live parameters in **all three folds** and returned **+36.8%, +31.4%, +37.5%**
+out of sample, including a year BTC fell 28.9% and ETH 41.0%. That is what a
+real edge looks like under this exact procedure. This is the opposite picture.
+
+## Remaining limit — unchanged and binding
+
+60 sessions. Yahoo caps 5-minute history at 60 days. Out-of-sample folds hold
+5–60 trades, which is too few to settle anything on its own. A real version
+needs 2+ years of 5-minute bars; Polygon's free tier would serve it via
+`request_credential` on `api.polygon.io` (Bearer auth), subject to confirming
+their free tier serves intraday aggregates rather than end-of-day only.
