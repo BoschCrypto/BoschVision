@@ -47,7 +47,10 @@ def daily_lookup(hours, now, n):
         return by.get(day(d0))
     return f
 
-def run(hours, start_ms, cash0=10_000.0, weight=33.33, risk=2.0, cap=3.0, fee_pct=0.06, carry_yr=10.0, keys=None, slip_pct=0.0, spec_list=None):
+def run(hours, start_ms, cash0=10_000.0, weight=33.33, risk=2.0, cap=3.0, fee_pct=0.06, carry_yr=10.0, keys=None, slip_pct=0.0, spec_list=None, entry_filter=None):
+    # entry_filter(asset, side, t_ms) -> bool. False blocks that entry; the engine
+    # carries on as if the signal had not sized. Default None = take every entry,
+    # so every existing caller is unaffected.
     now = max(hours[a][-1]["t"] for a in hours) + SETTLE + 1000   # newest stored hour treated as still forming
     fee = fee_pct/100; cph = carry_yr/100/8760; cash = cash0
     done = {a: [b for b in hours[a] if now >= b["t"]+H+SETTLE] for a in hours}
@@ -95,7 +98,7 @@ def run(hours, start_ms, cash0=10_000.0, weight=33.33, risk=2.0, cap=3.0, fee_pc
             s["pexit"] = False
             if s["pending"] != 0 and s["side"] == 0:
                 side = s["pending"]; atr = s["patr"] or 0
-                if atr > 0:
+                if atr > 0 and (entry_filter is None or entry_filter(sp["asset"], side, t)):
                     entry = h["o"]*(1 + side*slip); dist = sp["stopAtr"]*atr
                     sleeve = max(0, marked(t))*(weight/100)
                     notional = min(cap*sleeve, (risk/100)*sleeve/(dist/entry))
