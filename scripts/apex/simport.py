@@ -47,10 +47,16 @@ def daily_lookup(hours, now, n):
         return by.get(day(d0))
     return f
 
-def run(hours, start_ms, cash0=10_000.0, weight=33.33, risk=2.0, cap=3.0, fee_pct=0.06, carry_yr=10.0, keys=None, slip_pct=0.0, spec_list=None, entry_filter=None):
+def run(hours, start_ms, cash0=10_000.0, weight=33.33, risk=2.0, cap=3.0, fee_pct=0.06, carry_yr=10.0, keys=None, slip_pct=0.0, spec_list=None, entry_filter=None, trail_atr=None):
     # entry_filter(asset, side, t_ms) -> bool. False blocks that entry; the engine
     # carries on as if the signal had not sized. Default None = take every entry,
     # so every existing caller is unaffected.
+    #
+    # trail_atr: ratchet the stop to (extreme since entry -/+ trail_atr * ATR-at-entry),
+    # tightening ONLY -- the initial stop is unchanged, so a large value recovers the
+    # frozen system exactly. Default None = no trailing, today's behaviour.
+    # The trail is updated AFTER the bar's stop check, so this bar's extreme can only
+    # move the stop for LATER bars: no intrabar look-ahead.
     now = max(hours[a][-1]["t"] for a in hours) + SETTLE + 1000   # newest stored hour treated as still forming
     fee = fee_pct/100; cph = carry_yr/100/8760; cash = cash0
     done = {a: [b for b in hours[a] if now >= b["t"]+H+SETTLE] for a in hours}
@@ -60,7 +66,7 @@ def run(hours, start_ms, cash0=10_000.0, weight=33.33, risk=2.0, cap=3.0, fee_pc
     for idx, sp in enumerate(specs):
         allh = hours[sp["asset"]]; hrs = done[sp["asset"]]
         bars = to_bars(allh, now, sp["barHours"]); closes = [b["c"] for b in bars]
-        st = dict(side=0, contracts=0, entry=None, etime=None, stop=None, efee=0.0, pending=0, patr=None, pexit=False)
+        st = dict(side=0, contracts=0, entry=None, etime=None, stop=None, efee=0.0, pending=0, patr=None, pexit=False, ext=None, tatr=None)
         # seed as a first run at start_ms would: latest completed bar / hour at that moment
         lbe = max([b["start"]+sp["barHours"]*H for b in bars if start_ms >= b["start"]+sp["barHours"]*H+SETTLE], default=-1)
         lh = max([h["t"] for h in hrs if start_ms >= h["t"]+H+SETTLE], default=-1)
@@ -89,7 +95,7 @@ def run(hours, start_ms, cash0=10_000.0, weight=33.33, risk=2.0, cap=3.0, fee_pc
         gross = s["side"]*q*(px-s["entry"]); xfee = q*px*fee; carry = q*s["entry"]*cph*hrs_
         net = gross - s["efee"] - xfee - carry; cash += net
         trades.append(dict(engine=e["sp"]["key"], side=s["side"], contracts=s["contracts"], etime=s["etime"], entry=s["entry"], xtime=at, exit=px, reason=reason, net=net, costs=s["efee"]+xfee+carry))
-        s.update(side=0, contracts=0, entry=None, etime=None, stop=None, efee=0.0, pexit=False)
+        s.update(side=0, contracts=0, entry=None, etime=None, stop=None, efee=0.0, pexit=False, ext=None, tatr=None)
     for (t, pri, idx, kind, i) in evs:
         e = eng[idx]; s = e["st"]; sp = e["sp"]
         if kind == "hour":
@@ -105,10 +111,16 @@ def run(hours, start_ms, cash0=10_000.0, weight=33.33, risk=2.0, cap=3.0, fee_pc
                     n = math.floor(notional/(sp["cs"]*entry)+0.5)
                     if n >= 1:
                         q = n*sp["cs"]
-                        s.update(side=side, contracts=n, entry=entry, etime=t, stop=entry-side*dist, efee=q*entry*fee)
+                        s.update(side=side, contracts=n, entry=entry, etime=t, stop=entry-side*dist, efee=q*entry*fee, ext=entry, tatr=atr)
             s["pending"] = 0; s["patr"] = None
             if s["side"] == 1 and s["stop"] is not None and h["l"] <= s["stop"]: close(e, s["stop"] if h["o"] > s["stop"] else h["o"], t, "stop")
             elif s["side"] == -1 and s["stop"] is not None and h["h"] >= s["stop"]: close(e, s["stop"] if h["o"] < s["stop"] else h["o"], t, "stop")
+            # ratchet the stop AFTER this bar's stop check, so it binds only on later bars
+            if trail_atr is not None and s["side"] != 0 and s["tatr"]:
+                if s["side"] == 1:
+                    s["ext"] = max(s["ext"], h["h"]); s["stop"] = max(s["stop"], s["ext"] - trail_atr*s["tatr"])
+                else:
+                    s["ext"] = min(s["ext"], h["l"]); s["stop"] = min(s["stop"], s["ext"] + trail_atr*s["tatr"])
             last_close[sp["asset"]] = h["c"]
             m_ = marked(t); curve.append((t, m_))
             g_ = sum(x["st"]["contracts"]*x["sp"]["cs"]*(last_close[x["sp"]["asset"]] or 0) for x in eng)
