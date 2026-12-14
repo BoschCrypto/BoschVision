@@ -137,22 +137,22 @@ the flat 10% *understated* the cost.
 funding per side, not flip a sign on a flat rate. Note that fixing it *raises*
 backtest returns, which is the direction that deserves the most scrutiny.
 
-### 3c. Two documents disagree about the sizing floor
+### 3c. Sizing-floor contradiction — ~~decide~~ **CLOSED 2026-12-13**
 
-`apex-go-live-criteria.md` still says in bold: *"Below about $5,000 the system
-cannot execute its own rules."* That was an overstatement, corrected in
-`apex-decision-2026-11-10.md`: $3,000 skips 1 trade of 332 and the real floor
-is nearer **$3,000**. The uncorrected claim drives the whole capital argument.
+The criteria document said *"Below about $5,000 the system cannot execute its
+own rules."* Corrected: the measured execution floor is nearer **$3,000**
+(1 skipped trade of 332, 0.69% median risk against a 0.667% target). The
+**$5,000 minimum allocation is unchanged**, restated as a chosen margin rather
+than a measured limit. Logged in the criteria document's revision log. No bar
+moved. Nothing to decide on the day — just confirm you are happy with it.
 
-**Decide:** fold the correction into the criteria document so the two stop
-contradicting each other.
+### 3d. Signature — ~~decide~~ **CLOSED 2026-12-13**
 
-### 3d. The criteria document is unsigned
-
-Its last line: *"Unsigned, this is a draft and nothing is authorized by it."*
-
-**Decide:** sign and date it, or accept that there is no standard to review
-against and today is a status check.
+`apex-go-live-criteria.md` is **signed, dated 2026-12-13**, recorded by Claude
+on Waldo's explicit instruction. It is now the standard this review is run
+against. Nothing to decide on the day — but read the seven numbered bindings
+in its SIGN-OFF section before the review, and say so if any of them is not
+what you meant.
 
 ---
 
@@ -189,8 +189,8 @@ Decisions recorded (3a–3d):
 ```
 3a trade-rate / Gate B date ........................................
 3b carry sign ......................................................
-3c sizing-floor contradiction ......................................
-3d signature .......................................................
+3c sizing-floor contradiction ....... CLOSED 2026-12-13 (confirm only)
+3d signature ........................ CLOSED 2026-12-13 (confirm only)
 ```
 
 Reviewed by: Waldo Bosch ________________  date ________

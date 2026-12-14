@@ -24,13 +24,32 @@ Replaying all five years at different account sizes with the live settings:
 | **$5,000** | **332** | **0** | 6 |
 | $10,000 | 332 | 0 | 11 |
 
-**Below about $5,000 the system cannot execute its own rules.** One nano BTC
-contract is ~$750 of notional at current prices, so a small account rounds
-positions to 0 or 1 and the 2%-risk sizing stops meaning anything. The higher
-headline return at $1,000 (+403% vs +350%) is a rounding artifact from lumpier
-bets, not an edge — it is variance, and it cuts both ways.
+**CORRECTED 2026-12-13.** This section originally read "Below about $5,000 the
+system cannot execute its own rules." That was an overstatement by Claude on
+2026-11-10, measured and withdrawn the same day in
+`apex-decision-2026-11-10.md`, and it is corrected here so the two documents
+stop disagreeing. What the measurement actually shows:
 
-**Minimum viable allocation: $5,000.** Not a target, a floor.
+| account | trades skipped (of 332) | median risk/trade | worst trade |
+|---:|---:|---:|---:|
+| $3,000 | 1 | 0.69% | 1.30% |
+| $5,000 | 0 | 0.67% | 0.91% |
+| $10,000 | 0 | 0.67% | 0.80% |
+
+Against a 0.667% target, **$3,000 executes the rules essentially correctly** —
+one skipped trade in five years. The true execution floor is nearer **$3,000**,
+not $5,000. What a small account costs is a fatter tail (1.30% worst trade
+against 0.91%), not an inability to follow the rules. One nano BTC contract is
+~$750 of notional, so below ~$3,000 positions round to 0 or 1 and the 2%-risk
+sizing stops meaning anything. The higher headline return at $1,000 (+403% vs
++350%) is a rounding artifact from lumpier bets, not an edge — variance, and it
+cuts both ways.
+
+**Minimum allocation stays $5,000, and this correction does not lower it.**
+$3,000 is what the arithmetic permits; $5,000 is the deliberate margin above
+it, chosen for the fatter tail at small size. Treat $5,000 as a chosen
+constraint rather than a measured one — which is a weaker claim than the
+original, so it is recorded here rather than quietly relied on.
 
 ---
 
@@ -111,7 +130,8 @@ interfere," the system should not be funded, and that is a legitimate outcome.
 
 ## THE CAPITAL RULE, and the arithmetic that currently blocks it
 
-Allocation must be: **>= $5,000** (sizing floor), from **taxable surplus only**,
+Allocation must be: **>= $5,000** (chosen margin above the ~$3,000 measured
+execution floor — see the correction above), from **taxable surplus only**,
 money that can go to zero without changing anything about his life.
 
 **Never** from: the emergency fund; Roth contribution room (a −35% drawdown
@@ -174,6 +194,52 @@ Stop or cut **without re-litigating** when any of these fires:
 | ~2027-04 | ~30 | Gate B assessed. Earliest possible funding date, and only if Gates A, C and D are also met. |
 | annually | — | Re-run `walk_forward.py` with another year of data. |
 
-**Signed off by:** Waldo Bosch, ________________  date ________
+---
 
-Unsigned, this is a draft and nothing is authorized by it.
+## REVISION LOG
+
+Required by the rule at the top: revisions only in writing, with the reason
+and the date.
+
+| date | change | reason | loosened anything? |
+|---|---|---|---|
+| 2026-12-13 | Sizing-floor section corrected: measured execution floor is ~$3,000, not $5,000 | Removed a factual overstatement made 2026-11-10 and already withdrawn in `apex-decision-2026-11-10.md`; the two documents contradicted each other and this one drove the capital argument | **No.** The $5,000 minimum allocation is unchanged, restated as a chosen margin rather than a measured limit. Every gate, kill criterion and dollar figure stands as written. |
+
+Note on timing: this correction was made during a run of unrealised gains
+(+14.3% on 2026-12-13), which the rule at the top warns against. It is
+permitted because it **removes an error and tightens nothing and loosens
+nothing** — the opposite of the "criterion loosened the week it is about to be
+breached" failure the rule exists to stop. No bar moved.
+
+---
+
+## SIGN-OFF
+
+**Signed off by:** Waldo Bosch — **2026-12-13**
+
+Recorded by Claude on 2026-12-13 at 20:19 ET, on Waldo's explicit written
+instruction in session `session_011xN5gEfRNz3rq34cgDvS4D` ("sign the criteria
+document"). This is his authorisation, transcribed; he did not type the line
+himself. If that is not what he meant, the signature is void and he should say
+so — a go-live standard is worthless if its sign-off is in any doubt.
+
+**What this signature binds, in plain terms:**
+
+1. No real money goes into this system until **Gate A** is met: $7,065
+   emergency fund held in a government money market fund, the 2026 Roth funded
+   or consciously forgone in writing, and the Schwab balance reported.
+2. No funding before **30 closed trades** with profit factor >= 1.3, the replay
+   gate passing, and no unexplained divergence from the Python port.
+3. No funding before **Gate C**: venue open, margin understood, tax treatment
+   verified with a professional, and slippage measured on **5 real fills**.
+4. No funding before **Gate D**: a written answer to what he will do during a
+   266-day stretch below a prior peak.
+5. Minimum allocation **$5,000**, from taxable surplus only — never the
+   emergency fund, never Roth room, never borrowed, never money needed within
+   three years.
+6. The **six kill criteria** fire without discretion at the moment of pain.
+7. Criteria change **only in writing, with the reason and the date, and never
+   during or immediately after a run of wins or losses.**
+
+Signed, this document is the standard the 2026-12-23 review and every later
+review is run against.
