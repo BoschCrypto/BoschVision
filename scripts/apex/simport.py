@@ -47,7 +47,13 @@ def daily_lookup(hours, now, n):
         return by.get(day(d0))
     return f
 
-def run(hours, start_ms, cash0=10_000.0, weight=33.33, risk=2.0, cap=3.0, fee_pct=0.06, carry_yr=10.0, keys=None, slip_pct=0.0, spec_list=None, entry_filter=None, trail_atr=None):
+def run(hours, start_ms, cash0=10_000.0, weight=33.33, risk=2.0, cap=3.0, fee_pct=0.06, carry_yr=10.0, keys=None, slip_pct=0.0, spec_list=None, entry_filter=None, trail_atr=None, ref_hours=None, max_defer=1):
+    # ref_hours / max_defer: PROPOSAL, default off. With a reference feed, a stop
+    # fill is executed only when that feed's bar for the same hour also went
+    # through the stop, OR the engine's own CLOSE is beyond it (closes proved
+    # reliable even while wicks diverged), OR it has already been deferred
+    # max_defer times. Otherwise the fill is held one hour and re-checked.
+    # ref_hours=None reproduces today's behaviour exactly.
     # entry_filter(asset, side, t_ms) -> bool. False blocks that entry; the engine
     # carries on as if the signal had not sized. Default None = take every entry,
     # so every existing caller is unaffected.
@@ -66,7 +72,7 @@ def run(hours, start_ms, cash0=10_000.0, weight=33.33, risk=2.0, cap=3.0, fee_pc
     for idx, sp in enumerate(specs):
         allh = hours[sp["asset"]]; hrs = done[sp["asset"]]
         bars = to_bars(allh, now, sp["barHours"]); closes = [b["c"] for b in bars]
-        st = dict(side=0, contracts=0, entry=None, etime=None, stop=None, efee=0.0, pending=0, patr=None, pexit=False, ext=None, tatr=None)
+        st = dict(side=0, contracts=0, entry=None, etime=None, stop=None, efee=0.0, pending=0, patr=None, pexit=False, ext=None, tatr=None, defer=0)
         # seed as a first run at start_ms would: latest completed bar / hour at that moment
         lbe = max([b["start"]+sp["barHours"]*H for b in bars if start_ms >= b["start"]+sp["barHours"]*H+SETTLE], default=-1)
         lh = max([h["t"] for h in hrs if start_ms >= h["t"]+H+SETTLE], default=-1)
@@ -88,14 +94,17 @@ def run(hours, start_ms, cash0=10_000.0, weight=33.33, risk=2.0, cap=3.0, fee_pc
         q = s["contracts"]*e["sp"]["cs"]; hrs_ = max(0, (at-s["etime"])/H)
         return s["side"]*q*(px-s["entry"]) - s["efee"] - q*s["entry"]*cph*hrs_
     def marked(at): return cash + sum(unreal(e, last_close[e["sp"]["asset"]], at) for e in eng)
-    trades = []; curve = []
+    trades = []; curve = []; deferrals = []
+    ref_idx = None
+    if ref_hours is not None:
+        ref_idx = {(a_, hh["t"]): hh for a_ in ref_hours for hh in ref_hours[a_]}
     def close(e, px, at, reason):
         nonlocal cash
         s = e["st"]; q = s["contracts"]*e["sp"]["cs"]; hrs_ = max(0, (at-s["etime"])/H); px = px*(1 - s["side"]*slip)
         gross = s["side"]*q*(px-s["entry"]); xfee = q*px*fee; carry = q*s["entry"]*cph*hrs_
         net = gross - s["efee"] - xfee - carry; cash += net
         trades.append(dict(engine=e["sp"]["key"], side=s["side"], contracts=s["contracts"], etime=s["etime"], entry=s["entry"], xtime=at, exit=px, reason=reason, net=net, costs=s["efee"]+xfee+carry))
-        s.update(side=0, contracts=0, entry=None, etime=None, stop=None, efee=0.0, pexit=False, ext=None, tatr=None)
+        s.update(side=0, contracts=0, entry=None, etime=None, stop=None, efee=0.0, pexit=False, ext=None, tatr=None, defer=0)
     for (t, pri, idx, kind, i) in evs:
         e = eng[idx]; s = e["st"]; sp = e["sp"]
         if kind == "hour":
@@ -113,8 +122,26 @@ def run(hours, start_ms, cash0=10_000.0, weight=33.33, risk=2.0, cap=3.0, fee_pc
                         q = n*sp["cs"]
                         s.update(side=side, contracts=n, entry=entry, etime=t, stop=entry-side*dist, efee=q*entry*fee, ext=entry, tatr=atr)
             s["pending"] = 0; s["patr"] = None
-            if s["side"] == 1 and s["stop"] is not None and h["l"] <= s["stop"]: close(e, s["stop"] if h["o"] > s["stop"] else h["o"], t, "stop")
-            elif s["side"] == -1 and s["stop"] is not None and h["h"] >= s["stop"]: close(e, s["stop"] if h["o"] < s["stop"] else h["o"], t, "stop")
+            stop_hit = s["stop"] is not None and (
+                (s["side"] == 1 and h["l"] <= s["stop"]) or (s["side"] == -1 and h["h"] >= s["stop"]))
+            if stop_hit and ref_idx is not None:
+                rb = ref_idx.get((sp["asset"], h["t"]))
+                ref_hit = rb is not None and (
+                    (s["side"] == 1 and rb["l"] <= s["stop"]) or (s["side"] == -1 and rb["h"] >= s["stop"]))
+                close_through = (s["side"] == 1 and h["c"] <= s["stop"]) or (s["side"] == -1 and h["c"] >= s["stop"])
+                if not ref_hit and not close_through and s["defer"] < max_defer:
+                    s["defer"] += 1
+                    deferrals.append(dict(engine=sp["key"], t=h["t"], stop=s["stop"],
+                                          bar_h=h["h"], bar_l=h["l"], ref_h=rb["h"] if rb else None,
+                                          ref_l=rb["l"] if rb else None, nth=s["defer"]))
+                    stop_hit = False
+                else:
+                    s["defer"] = 0
+            elif not stop_hit:
+                s["defer"] = 0
+            if stop_hit:
+                if s["side"] == 1: close(e, s["stop"] if h["o"] > s["stop"] else h["o"], t, "stop")
+                else: close(e, s["stop"] if h["o"] < s["stop"] else h["o"], t, "stop")
             # ratchet the stop AFTER this bar's stop check, so it binds only on later bars
             if trail_atr is not None and s["side"] != 0 and s["tatr"]:
                 if s["side"] == 1:
@@ -137,7 +164,7 @@ def run(hours, start_ms, cash0=10_000.0, weight=33.33, risk=2.0, cap=3.0, fee_pc
     end_t = curve[-1][0]
     open_pos = [dict(engine=e["sp"]["key"], side=e["st"]["side"], contracts=e["st"]["contracts"], entry=e["st"]["entry"], etime=e["st"]["etime"],
                      unreal=unreal(e, last_close[e["sp"]["asset"]], end_t)) for e in eng if e["st"]["side"] != 0]
-    return dict(cash=cash, equity=marked(end_t), trades=trades, open=open_pos, curve=curve, end=end_t, max_gross=mg[0])
+    return dict(cash=cash, equity=marked(end_t), trades=trades, open=open_pos, curve=curve, end=end_t, max_gross=mg[0], deferrals=deferrals)
 
 def load(path):
     rows = json.load(open(path))["rows"]; hours = {}
