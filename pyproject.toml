@@ -5,6 +5,7 @@ description = "Systematic trading bot: paper trading by default, pluggable strat
 requires-python = ">=3.10"
 dependencies = [
     "click>=8.1",
+    "tzdata; sys_platform == 'win32'",
     "pyyaml>=6.0",
     "yfinance>=0.2.40",
     "python-dotenv>=1.0",

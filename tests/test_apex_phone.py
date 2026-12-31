@@ -1,4 +1,8 @@
 """Alerts, the kill switch and the clock, end to end over real HTTP."""
+import os
+import subprocess
+import sys
+
 import pytest
 
 from hf_trading_bot.apex_exec import ENGINES, Bar, Executor
@@ -187,3 +191,10 @@ def test_five_impatient_taps_get_one_answer(w):
     w.go(60)
     for _ in range(5): w.tap("status")
     w.go(60); assert w.titles().count("Status") == 1
+
+
+def test_starts_on_windows_which_has_no_time_zone_list():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    code = f"import sys; sys.path.insert(0, {root!r}); import hf_trading_bot.apex_exec.runner as r; print(r.ET)"
+    out = subprocess.run([sys.executable, "-S", "-c", code], env=dict(os.environ, PYTHONTZPATH=""), capture_output=True, text=True)
+    assert out.returncode == 0 and "UTC-05:00" in out.stdout, out.stderr

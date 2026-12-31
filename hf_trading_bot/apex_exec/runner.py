@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Callable
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .executor import Executor
 from .phone import KILL_WORDS, Phone
@@ -15,7 +15,10 @@ log = logging.getLogger(__name__)
 QUARTER, AFTER, RETRY, POLL = 900, 90, 60, 15      # run 90s past each quarter, once the bar has settled
 DEAF_AFTER = 30 * 60
 DEAF, MUTE = "the engine cannot hear your phone", "the engine cannot send alerts to your phone"
-ET = ZoneInfo("America/New_York")
+try:
+    ET = ZoneInfo("America/New_York")
+except ZoneInfoNotFoundError:                       # Windows without the tzdata package
+    ET = timezone(timedelta(hours=-5))              # only the morning message uses this; an hour late in summer
 
 
 class Runner:
