@@ -81,7 +81,8 @@ finding — not a reason to keep going.
       **Tax treatment verified with a professional.** Section 1256 vs ordinary
       is unsettled. This happens *before* the trades, not after — otherwise it
       is learned from a tax form in April.
-- [ ] **Emergency fund vehicle confirmed.** Reported ready 2026-12-13. The gate
+- [x] *(Waldo, 2026-12-31: confirmed that the $7,065 is in a government money market fund.)*
+      **Emergency fund vehicle confirmed.** Reported ready 2026-12-13. The gate
       names **$7,065 in a government money market fund** — not a sweep, not
       equities. Confirm the vehicle, not just the amount.
 
@@ -89,7 +90,7 @@ finding — not a reason to keep going.
 
 | item | status | recorded |
 |---|---|---|
-| Emergency fund $7,065 | reported **ready**; **vehicle unconfirmed** | 2026-12-13 |
+| Emergency fund $7,065 | **ready**; government money market fund, confirmed by Waldo | 2026-12-31 |
 | 2026 Roth, $7,500 room | **deferred by his decision** | 2026-12-13 |
 | Schwab balance | **waived by his decision** | 2026-12-24 |
 
