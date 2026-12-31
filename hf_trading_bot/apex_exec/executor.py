@@ -235,7 +235,7 @@ class Executor:
                 return
             side = 1 if pos > 0 else -1
             stop = last["avg_price"] - side * self.led.get(f"dist:{last['client_id']}")
-            self._new_order(key, "stop", -side, abs(pos) - covered, stop)
+            self._new_order(key, "stop", -side, abs(pos) - covered, self.engines[key].on_grid(stop))
 
     def _cancel_stops(self, key: str) -> None:
         for o in self.led.orders(engine=key, role="stop", live=True):

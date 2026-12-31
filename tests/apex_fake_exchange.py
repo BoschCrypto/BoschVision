@@ -15,6 +15,7 @@ class Crash(BaseException):
 class FakeExchange:
     prices: dict = field(default_factory=lambda: {"BTC": 50_000.0, "ETH": 1_600.0})
     size: dict = field(default_factory=lambda: {"BTC": 0.01, "ETH": 0.1})
+    tick: dict = field(default_factory=lambda: {"BTC": 5.0, "ETH": 0.5})    # as on Coinbase, read 2026-12-31
     cash: float = 10_000.0
     orders: dict = field(default_factory=dict)       # client_id -> (request, view)
     net: dict = field(default_factory=dict)
@@ -80,6 +81,7 @@ class FakeExchange:
     def _accept(self, rq: OrderRequest, kind: str | None = None) -> None:
         if rq.client_id in self.orders: raise OrderRejected("duplicate client id")
         if kind == "reject": raise OrderRejected("refused")
+        if rq.stop_price and rq.stop_price % self.tick.get(rq.symbol, 0.01): raise OrderRejected("price is not on the price step")
         if rq.stop_price and (self.prices[rq.symbol] - rq.stop_price) * rq.side >= 0: raise OrderRejected("stop is already through the market")
         self.orders[rq.client_id] = (rq, OrderView(rq.client_id, "OPEN"))
         if not rq.stop_price: self._fill(rq.client_id, max(1, rq.qty // 2) if kind == "partial" else rq.qty)

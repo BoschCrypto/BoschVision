@@ -31,9 +31,9 @@ _8H, _1H = Rules(8, 90, 50, 20, True), Rules(1, 48, 400, 50, False)
 
 # SOL is on paper only (decision of 2026-12-31). See apex-sol-paper-PREREGISTRATION.md before changing that.
 ENGINES: dict[str, tuple[EngineSpec, Rules]] = {e.key: (e, r) for e, r in [
-    (EngineSpec("btc_8h_ls", "BTC", 0.01, 2.0), _8H),
-    (EngineSpec("sysa_1h_long", "BTC", 0.01, 3.0), _1H),
-    (EngineSpec("eth_8h_ls", "ETH", 0.1, 2.0), _8H),
+    (EngineSpec("btc_8h_ls", "BTC", 0.01, 2.0, tick=5.0), _8H),
+    (EngineSpec("sysa_1h_long", "BTC", 0.01, 3.0, tick=5.0), _1H),
+    (EngineSpec("eth_8h_ls", "ETH", 0.1, 2.0, tick=0.5), _8H),
     (EngineSpec("sol_8h_ls", "SOL", 1.0, 2.0, paper_only=True), _8H),
     (EngineSpec("sol_1h_long", "SOL", 1.0, 3.0, paper_only=True), _1H),
 ]}

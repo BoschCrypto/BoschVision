@@ -21,7 +21,7 @@ an accepted order the exchange briefly denied knowing was written off, leaving a
 
     pytest tests/test_apex_exec.py tests/test_apex_exec_fuzz.py
     APEX_FUZZ_SEEDS=5000 pytest tests/test_apex_exec_fuzz.py      # wider search
-    python3 scripts/apex/sabotage_apex_exec.py                     # the 40 breakages
+    python3 scripts/apex/sabotage_apex_exec.py                     # the 50 breakages
 
 ## Not proven, and not built
 - Tested against a fake exchange written by the same author. A real one will misbehave in ways not imagined here.
@@ -62,3 +62,18 @@ had used it up, so replies were refused (HTTP 429, code 42908) while commands co
 - Unanswered button presses are kept and answered within about a minute of sending working again; repeated taps get one answer.
 - "Everything is closed" is retried every minute instead of at the next quarter hour.
 **Before real money:** run the engine from its own internet address or with a paid ntfy plan, never from a shared one.
+
+## Added 2026-12-31: read-only Coinbase connection
+`coinbase_read.py` uses only public market data: no key, no login, no order code. Signals come from Coinbase **spot** hourly bars; the
+contract checked is the perpetual-style future (`BIP-20DEC30-CDE` 0.01 BTC, `ETP-20DEC30-CDE` 0.1 ETH). The feed refuses to give
+signals if the contract size or price step changed, the market is closed, the order book is over 5 minutes old, futures and spot differ
+by more than 2%, or history is incomplete. A wide spread never blocks, because it must not block an exit.
+
+    python -m hf_trading_bot.apex_exec.coinbase_read
+
+**Bug this found:** stops were not rounded to the contract's price step ($5 BTC, $0.50 ETH). Coinbase would be expected to refuse them, and
+after three refusals the engine closes the position: safe, but every trade would have been lost. Fixed; the test exchange now refuses such prices.
+
+Read once at 07:00 UTC: spread 0.010% BTC and 0.030% ETH; funding +7%/yr BTC, +12%/yr ETH (longs pay); overnight margin long / short
+21% / 26% BTC, 24% / 30% ETH. One moment, not an average. The paper simulator uses Alpaca prices, so its trades will differ slightly.
+**Still missing:** the order half (needs approval and a key) and the no-money trial runner.

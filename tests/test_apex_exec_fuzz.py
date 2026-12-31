@@ -11,7 +11,7 @@ from hf_trading_bot.apex_exec import EngineSpec, Executor, Signal
 from hf_trading_bot.apex_exec.ledger import Ledger
 from tests.apex_fake_exchange import Crash, FakeExchange
 
-SPECS = [EngineSpec("btc8", "BTC", 0.01, 2.0), EngineSpec("btc1", "BTC", 0.01, 3.0), EngineSpec("eth8", "ETH", 0.1, 2.0)]
+SPECS = [EngineSpec("btc8", "BTC", 0.01, 2.0, tick=5.0), EngineSpec("btc1", "BTC", 0.01, 3.0, tick=5.0), EngineSpec("eth8", "ETH", 0.1, 2.0, tick=0.5)]
 SEEDS, BASE, BLOCKS = int(os.environ.get("APEX_FUZZ_SEEDS", 160)), int(os.environ.get("APEX_FUZZ_BASE", 0)), 8
 
 

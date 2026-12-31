@@ -9,9 +9,9 @@ from tests.apex_fake_exchange import Crash, FakeExchange
 
 T0 = 1_800_000_000
 STEP = 900
-A = EngineSpec("btc8", "BTC", 0.01, 2.0)
-B = EngineSpec("btc1", "BTC", 0.01, 3.0)
-C = EngineSpec("eth8", "ETH", 0.1, 2.0)
+A = EngineSpec("btc8", "BTC", 0.01, 2.0, tick=5.0)
+B = EngineSpec("btc1", "BTC", 0.01, 3.0, tick=5.0)
+C = EngineSpec("eth8", "ETH", 0.1, 2.0, tick=0.5)
 
 
 class Rig:
@@ -51,6 +51,13 @@ def test_entry_is_protected_in_the_same_run(rig):
     assert rig.enter(); rig.ok("btc8")
     stop = next(rq for rq, _ in rig.ex.orders.values() if rq.stop_price)
     assert stop.side == 1 and stop.stop_price == pytest.approx(52_000)      # short at 50k, 2 x 1000 ATR above
+
+
+@pytest.mark.parametrize("engine,side", [("btc8", -1), ("btc8", 1), ("btc1", 1), ("eth8", -1), ("eth8", 1)])
+def test_stop_lands_on_the_price_step_and_the_trade_stays_open(rig, engine, side):
+    """Refused stops make the engine close the trade: safe, but every trade would be lost."""
+    rig.ex.prices.update(BTC=50_923.02, ETH=1_641.37); assert rig.enter(engine, side, atr=1234.567); rig.ok(engine)
+    assert not {"stop_refused", "order_rejected"} & set(rig.codes())
 
 
 def test_exit_signal_closes_and_removes_the_stop(rig):

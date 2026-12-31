@@ -43,14 +43,24 @@ M=[(*m,"executor.py") for m in M]+[
 ("old commands obeyed on first start",'since = str(now); self','since = "all"; self',"phone.py"),
 ("repeats never held back",'if key not in seen and now - self.led.get(key, -10**9) >= REPEAT[r["level"]]:','if True:',"phone.py"),
 ("alerts dropped when the phone is unreachable",'            self.ntfy.send(title, body + late, r["level"])          # raises','            try: self.ntfy.send(title, body + late, r["level"])\n            except Exception: pass\n            # raises',"phone.py")]
+M+=[("stops off the price step",'self.engines[key].on_grid(stop))','stop)',"executor.py"),
+("contract size not checked",'            if spec.symbol == symbol and (c.root','            if False and (c.root',"coinbase_read.py"),
+("closed market ignored",'        if not c.open:','        if False:',"coinbase_read.py"),
+("missing session info read as open",'if not day.get("is_session_open"):','if day.get("is_session_open") is False:',"coinbase_read.py"),
+("frozen order book ignored",'MAX_BOOK_AGE = 300','MAX_BOOK_AGE = 10**9',"coinbase_read.py"),
+("spot and futures gap ignored",'MAX_GAP = 0.02','MAX_GAP = 9',"coinbase_read.py"),
+("high and low swapped",'for t, low, high, open_, close, *_','for t, high, low, open_, close, *_',"coinbase_read.py"),
+("uses the unfinished hour",'end = now // HOUR * HOUR ','end = now // HOUR * HOUR + HOUR ',"coinbase_read.py"),
+("missing history accepted",'if len(have) < 0.98 * self.history:','if False:',"coinbase_read.py"),
+("late bars never picked up",'max(have) - 6 * HOUR','max(have) + 2 * HOUR',"coinbase_read.py")]
 def one(i):
     n,a,b,where=M[i]; d=f"{W}/{i}"; shutil.rmtree(d,ignore_errors=True); os.makedirs(d+"/hf_trading_bot")
     shutil.copytree(f"{SRC}/hf_trading_bot/apex_exec",d+"/hf_trading_bot/apex_exec"); open(d+"/hf_trading_bot/__init__.py","w").close(); os.makedirs(d+"/tests"); open(d+"/tests/__init__.py","w").close()
-    for f in ("apex_fake_exchange.py","test_apex_exec.py","test_apex_exec_fuzz.py","test_apex_phone.py","test_apex_signals.py","fake_ntfy.py"): shutil.copy(f"{SRC}/tests/{f}",d+"/tests/")
+    for f in ("apex_fake_exchange.py","test_apex_exec.py","test_apex_exec_fuzz.py","test_apex_phone.py","test_apex_signals.py","fake_ntfy.py","test_apex_coinbase_read.py"): shutil.copy(f"{SRC}/tests/{f}",d+"/tests/")
     os.makedirs(d+"/scripts/apex"); shutil.copy(f"{SRC}/scripts/apex/simport.py",d+"/scripts/apex/")
     p=d+"/hf_trading_bot/apex_exec/"+where; s=open(p).read(); assert s.count(a)==1,(n,s.count(a)); open(p,"w").write(s.replace(a,b))
     r=lambda f:subprocess.run([sys.executable,"-m","pytest","-q","-x","-p","no:cacheprovider","--tb=no","tests/"+f],cwd=d,capture_output=True,text=True,timeout=100,env={**os.environ,"PYTHONPATH":d}).returncode
-    return (n,r("test_apex_phone.py"),0) if where!="executor.py" else (n,r("test_apex_exec.py"),r("test_apex_exec_fuzz.py"))
+    return (n,r("test_apex_coinbase_read.py"),0) if where=="coinbase_read.py" else (n,r("test_apex_phone.py"),0) if where!="executor.py" else (n,r("test_apex_exec.py"),r("test_apex_exec_fuzz.py"))
 with ThreadPoolExecutor(4) as ex: res=list(ex.map(one,range(len(M))))
 for n,s,f in res: print(f"{'caught' if s or f else 'MISSED':7} scripted={'fail' if s else 'pass'} fuzz={'fail' if f else 'pass'}  {n}")
 print(sum(bool(s or f) for _,s,f in res),"of",len(res),"caught")

@@ -45,6 +45,10 @@ class EngineSpec:
     risk: float = 0.02
     cap: float = 3.0
     paper_only: bool = False           # the executor refuses to open anything for these
+    tick: float = 0.0                  # the exchange's price step; stops off this grid are refused
+
+    def on_grid(self, price: float) -> float:
+        return round(round(price / self.tick) * self.tick, 8) if self.tick else price
 
 
 @dataclass(frozen=True)
