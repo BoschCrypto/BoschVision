@@ -140,3 +140,8 @@ spot candles. Assumptions were written down before the first run. Baseline repro
 8.9% on the largest; ETH (12.4%) 1.7% and 4.2%. All engines at the largest combined exposure (162% of the account): roughly 15%.
 Same history the rules were chosen on, spot prices instead of futures, engine always switched on. The planning numbers (10-20%/yr, -30% to
 -40%) stay as they are.
+
+## 2026-12-31 11:29 ET: the no-money trial is running on Waldo's Windows desktop
+Python 3.15.3. The practice, phone alerts and the kill button all worked there, so Windows and the .bat files are now tested. Started flat at
+$10,000 with no signal on any engine at the 16:00 UTC bar. The simulator still held BTC and ETH shorts opened earlier (seen 2026-12-30), so
+the two will differ until those close. Thirty days end on 2027-01-30.
