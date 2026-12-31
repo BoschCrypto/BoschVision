@@ -21,7 +21,7 @@ an accepted order the exchange briefly denied knowing was written off, leaving a
 
     pytest tests/test_apex_exec.py tests/test_apex_exec_fuzz.py
     APEX_FUZZ_SEEDS=5000 pytest tests/test_apex_exec_fuzz.py      # wider search
-    python3 scripts/apex/sabotage_apex_exec.py                     # the 26 breakages
+    python3 scripts/apex/sabotage_apex_exec.py                     # the 38 breakages
 
 ## Not proven, and not built
 - Tested against a fake exchange written by the same author. A real one will misbehave in ways not imagined here.
@@ -36,3 +36,19 @@ an accepted order the exchange briefly denied knowing was written off, leaving a
 `signals.py` turns hourly prices into the frozen rules' signals, and `run_once()` joins it to the order logic. On real prices all
 five engines matched the simulator trade for trade, exit prices included (80 trades). Bad, missing or stale prices give no signals
 but stops are still maintained. SOL is `paper_only`: the order code refuses to open it. Still no exchange connection.
+
+## Added 2026-12-31: phone alerts, kill switch and clock
+`phone.py` and `runner.py`, over ntfy (free app, no account). The runner looks for commands every 15 seconds, trades 90 seconds
+after each quarter hour, and retries within a minute when unsure.
+- **Kill:** type `kill`, or tap Close everything and then YES. "Everything is closed" is sent only after the exchange itself shows
+  nothing left. It stays off; the phone cannot turn it back on.
+- **Silence alarm:** a message set 40 minutes ahead and pushed back by each healthy run, so it arrives only if the engine dies.
+- **Cannot hear the phone for 30 minutes:** no new trades.
+- Messages are held back to stay within ntfy.sh's 250 a day, about 96 of which go to the silence alarm.
+
+Tested over HTTP with a stand-in, and once end to end against the real ntfy server software (docs of 2026-12-30) run locally.
+**Not tested: a real iPhone, or the public ntfy.sh.** ntfy documents that its iPhone app sometimes stops receiving alerts, so the
+exchange's own app stays the backup for closing positions. Messages pass through ntfy.sh unencrypted to its operator; the random topic
+names are the only lock. If the engine's computer is down, the kill switch is too: stops at the exchange still work.
+
+    python -m hf_trading_bot.apex_exec.phone setup    then    ... phone test

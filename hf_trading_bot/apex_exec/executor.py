@@ -103,7 +103,7 @@ class Executor:
         for key in self.engines:
             self._work_exit(key)
         clean = self._reconcile()
-        if fresh and clean and not halted and equity is not None:
+        if fresh and clean and not halted and equity is not None and not self.led.get("no_entries"):
             for s in signals:
                 if s.action == "enter" and s.engine in self.engines:
                     self._enter(s, equity)
