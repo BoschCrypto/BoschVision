@@ -73,10 +73,12 @@ finding — not a reason to keep going.
 
 ## 2. PREREQUISITES — all must be true before a dollar moves
 
-- [ ] **Coinbase futures approval confirmed.** US futures need approval beyond
+- [ ] *(2026-12-31: Waldo reports approval and the app offers futures once funded, but order previews were still refused at a $0 balance.)*
+      **Coinbase futures approval confirmed.** US futures need approval beyond
       spot. Checked 2026-12-24: the account's futures balance summary did not
       return, which means unknown, not zero. Balance is $0.00.
-- [ ] **Tax treatment verified with a professional.** Section 1256 vs ordinary
+- [x] *(Waldo, 2026-12-31: "I have the tax stuff sorted out". Taken on his word; the answer itself is not recorded here.)*
+      **Tax treatment verified with a professional.** Section 1256 vs ordinary
       is unsettled. This happens *before* the trades, not after — otherwise it
       is learned from a tax form in April.
 - [ ] **Emergency fund vehicle confirmed.** Reported ready 2026-12-13. The gate
