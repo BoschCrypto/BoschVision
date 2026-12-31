@@ -33,6 +33,7 @@ class OrderView:
     status: str                        # OPEN, FILLED, CANCELED, REJECTED
     filled: int = 0
     avg_price: float = 0.0
+    triggered: bool = False            # a stop that went off but is still not completely filled
 
 
 @dataclass(frozen=True)

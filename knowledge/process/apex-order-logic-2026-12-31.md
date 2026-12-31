@@ -91,3 +91,31 @@ Rehearsed from the zip on Python 3.11 with live Coinbase prices and a local ntfy
 Coinbase account check the same day: an order *preview* for one BTC contract was refused, "US futures trading is not enabled for this
 account". Balance $0. Also to settle when building the order half: the connector lists stop-*limit* and bracket orders for futures, no plain
 stop-market, while the order logic assumes a stop that always fills once triggered.
+
+## Added 2026-12-31: the order half, and stops that do not fill
+`coinbase_orders.py` sends, reads and cancels futures orders. **It has never spoken to Coinbase.** It was written from their API reference
+and tested against `tests/fake_coinbase.py`, a pretend server that behaves as that reference describes. Nothing else imports it.
+Two locks: it refuses to send unless created with `armed=True`, and entries above a dollar limit are refused (exits and stops never are).
+Needs `pip install .[apex-live]`; the key is read from a file on the server and is never printed.
+
+### The stop problem
+Coinbase offers no stop-market order for these futures, only stop-limit: once triggered it fills only up to a limit price. If the price
+jumps past the limit, the position is open and unprotected while the order still says OPEN. Two measures:
+1. The limit sits 5% beyond the trigger (3%, then 1.5%, if Coinbase's price band refuses; the engine remembers which one worked).
+2. The engine looks every minute, not only every quarter hour, while a position is open. A stop that went off without filling is cancelled,
+   and only when it is confirmed gone is the rest closed at market. Phone alert: "Stop did not fill completely".
+
+How often it could matter: Binance spot one-minute candles on the 40 wildest days per coin, 2021 to November 2026. Minutes that moved
+more than 5% from their open: 13 for BTC (worst 8.8%), 35 for ETH (worst 12.4%). In such a minute the loss can be larger than planned: nothing
+caps it until the market order fills. If the engine's computer is off at that moment, nobody rescues the position.
+
+### Found while building
+- A market order still working at the end of a run was looked at a quarter hour later; now within a minute.
+- An accepted order whose read-back failed was first reported as "nothing happened". Now "unknown", so it is looked up.
+
+### Only a real test can settle
+- whether Coinbase's price band accepts a 5% limit on a stop
+- whether a used client id returns the first order or a refusal (the reference mentions both; both are tested)
+- whether `trigger_status` says STOP_TRIGGERED as soon as a stop goes off, and whether the triggered part keeps the same order id
+- whether the two ways of adding up the balance agree while a position is open (if not, the engine refuses to trade)
+- how market orders are treated just before, during and after a closed session

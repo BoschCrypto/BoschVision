@@ -198,3 +198,8 @@ def test_starts_on_windows_which_has_no_time_zone_list():
     code = f"import sys; sys.path.insert(0, {root!r}); import hf_trading_bot.apex_exec.runner as r; print(r.ET)"
     out = subprocess.run([sys.executable, "-S", "-c", code], env=dict(os.environ, PYTHONTZPATH=""), capture_output=True, text=True)
     assert out.returncode == 0 and "UTC-05:00" in out.stdout, out.stderr
+
+
+def test_a_stop_that_did_not_fill_is_closed_within_a_minute(w):
+    w.go(60); w.ex.stop_width = 0.05; w.ex.move("BTC", w.ex.prices["BTC"] * 1.4); assert w.ex.net["BTC"]
+    w.go(75); assert not w.ex.net["BTC"] and "Stop did not fill completely" in w.titles()

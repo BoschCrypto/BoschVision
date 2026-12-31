@@ -35,6 +35,7 @@ WORDS = {                              # code: (title, what to do)
     "halted": ("Engine stopped", "Everything is being closed. It stays off until you turn it back on at the computer."),
     "half_risk": ("Down 25% from the peak", "New trades are half size until a new high."),
     "stop_refused": ("Exchange refused the stop", "The position is being closed instead."),
+    "stop_stuck": ("Stop did not fill completely", "The price jumped too fast. The engine is closing the rest at market."),
     "overshoot": ("Position flipped", "An exit and a stop both filled. The engine is closing the extra."),
     "exit_refused": ("Exit refused", "The stop is still in place. Retrying."),
     "order_unconfirmed": ("Order not confirmed", "Checking again in a minute."),

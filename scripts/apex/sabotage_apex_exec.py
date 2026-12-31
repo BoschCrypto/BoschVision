@@ -1,4 +1,7 @@
-"""Break one safety feature at a time; a good test suite must fail every time."""
+"""Break one safety feature at a time; a good test suite must fail every time.
+
+sabotage_apex_exec.py [PART/PARTS] [WORKERS]    e.g. 1/3 2 runs the first third, two at a time
+"""
 import shutil, subprocess, sys, os, tempfile
 from concurrent.futures import ThreadPoolExecutor
 SRC=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); W=tempfile.mkdtemp()
@@ -13,7 +16,7 @@ M=[("no second lookup on a refused order",'                v = self.ex.get_order
 ("stop refused for ever, never closed",'            if refused >= self.cfg.stop_attempts:','            if False:'),
 ("mismatch does not block entries",'        return not bad','        return True'),
 ("unknown orders ignored",'                if row is None:\n                    strangers.append(v.client_id)','                if row is None:\n                    pass'),
-("stale data ignored",'        fresh = 0 <= self.now - data_time <= self.cfg.max_data_age','        fresh = True'),
+("stale data ignored",'        fresh = data_time is not None and 0 <= self.now - data_time <= self.cfg.max_data_age','        fresh = True'),
 ("late signals accepted",'not 0 <= self.now - s.bar_end <= self.cfg.max_signal_age','False'),
 ("35% limit off",'        if dd <= self.cfg.halt_at and','        if False and'),
 ("25% limit off",'        if dd <= self.cfg.halve_at and not','        if False and not'),
@@ -65,14 +68,49 @@ M+=[("pretend fees forgotten",'- side * value - FEE * value)','- side * value)',
 ("report moves the trial",'        if self.look_only:','        if False:',"paper.py"),
 ("missing prices guessed",'raise ExchangeDown(f"Coinbase prices','return None; raise ExchangeDown(f"Coinbase prices',"paper.py"),
 ("trial alerts not labelled",'f"[{self.label}] {title}"','title',"trial.py")]
+X="coinbase_orders.py"
+M+=[("stuck stop never rescued",'        self._rescue()\n','        pass\n',"executor.py"),
+("stuck stop counted as protection",""" and not self.led.get(f"triggered:{o['client_id']}"))""",')',"executor.py"),
+("rescue before the old stop is gone",'            if self._cancel(cid) not in FINAL:','            if self._cancel(cid) and False:',"executor.py"),
+("half-done market order called settled",'and not any(o["role"] != "stop" for o in self.led.orders(live=True))','and True',"executor.py"),
+("stuck stop waits a quarter hour",'        elif now >= self.next_look and','        elif False and',"runner.py"),
+("failed look not repeated",'            if not fine:\n','            if False:\n',"runner.py"),
+("orders on by default",'armed: bool = False','armed: bool = True',X),
+("off switch ignored",'        if not self.armed:','        if False:',X),
+("dollar limit off",'usd > self.max_order_usd','False',X),
+("dollar limit blocks exits",' and rq.client_id.count(":") == 1 and usd',' and usd',X),
+("odd orders sent",'        if rq.symbol not in self.ticks or','        if False and',X),
+("order sent before its id is saved",'        self.db.execute("insert or ignore into x_orders(','        0 and self.db.execute("insert or ignore into x_orders(',X),
+("unclear answer read as refused",'if r.get("success") is not False or not why:','if False:',X),
+("lost read-back read as nothing happened",'            raise UnknownOutcome(f"sent, but {e}") from e','            raise',X),
+("lost answer read as nothing happened",'lost = UnknownOutcome if method == "POST" else ExchangeDown','lost = ExchangeDown',X),
+("too many requests read as unknown",'(401, 403, 429)','(401, 403)',X),
+("triggered stop not reported",'o.get("trigger_status") == "STOP_TRIGGERED")','False)',X),
+("half an order list accepted",'            if not r.get("has_next"):','            if True:',X),
+("strange order numbers believed",'        if status is None or filled != int(filled) or filled < 0 or (filled and price <= 0):','        if status is None:',X),
+("short read as long",'"SHORT": -1','"SHORT": 1',X),
+("unknown side guessed",'                if side is None or n','                side = side or 1\n                if n',X),
+("other products hidden",'name = self.by_product.get(p["product_id"], p["product_id"])','name = self.by_product.get(p["product_id"], "BTC")',X),
+("balance not cross-checked",'        if abs(a - c) >','        if False and abs(a - c) >',X),
+("stop limit on the wrong side",'(1 + rq.side * WIDTHS','(1 - rq.side * WIDTHS',X),
+("stop direction swapped",'"STOP_DIRECTION_STOP_UP" if rq.side > 0','"STOP_DIRECTION_STOP_UP" if rq.side < 0',X),
+("stop limit off the price step",'/ tick) * tick','/ 1) * 1 + .01',X),
+("price band refusal not learned",'any(w in why for w in TOO_WIDE)','False',X),
+("buy and sell swapped",'side="BUY" if rq.side > 0','side="BUY" if rq.side < 0',X),
+("cancel refusal ignored",'        if not r.get("success") and r.get("failure_reason")','        if False and r.get("failure_reason")',X),
+("signature for the wrong address",'uri=f"{method} {HOST}{path}"','uri=f"{method} {path}"',X),
+("key printed",'return "HttpTransport(key hidden)"','return f"HttpTransport({self._name})"',X)]
 def one(i):
     n,a,b,where=M[i]; d=f"{W}/{i}"; shutil.rmtree(d,ignore_errors=True); os.makedirs(d+"/hf_trading_bot")
     shutil.copytree(f"{SRC}/hf_trading_bot/apex_exec",d+"/hf_trading_bot/apex_exec"); open(d+"/hf_trading_bot/__init__.py","w").close(); os.makedirs(d+"/tests"); open(d+"/tests/__init__.py","w").close()
-    for f in ("apex_fake_exchange.py","test_apex_exec.py","test_apex_exec_fuzz.py","test_apex_phone.py","test_apex_signals.py","fake_ntfy.py","test_apex_coinbase_read.py","test_apex_trial.py"): shutil.copy(f"{SRC}/tests/{f}",d+"/tests/")
+    for f in ("apex_fake_exchange.py","test_apex_exec.py","test_apex_exec_fuzz.py","test_apex_phone.py","test_apex_signals.py","fake_ntfy.py","test_apex_coinbase_read.py","test_apex_trial.py","fake_coinbase.py","test_apex_coinbase_orders.py"): shutil.copy(f"{SRC}/tests/{f}",d+"/tests/")
     os.makedirs(d+"/scripts/apex"); shutil.copy(f"{SRC}/scripts/apex/simport.py",d+"/scripts/apex/")
     p=d+"/hf_trading_bot/apex_exec/"+where; s=open(p).read(); assert s.count(a)==1,(n,s.count(a)); open(p,"w").write(s.replace(a,b))
-    r=lambda f:subprocess.run([sys.executable,"-m","pytest","-q","-x","-p","no:cacheprovider","--tb=no","tests/"+f],cwd=d,capture_output=True,text=True,timeout=100,env={**os.environ,"PYTHONPATH":d}).returncode
-    return (n,r("test_apex_trial.py"),0) if where in("paper.py","trial.py") else (n,r("test_apex_coinbase_read.py"),0) if where=="coinbase_read.py" else (n,r("test_apex_phone.py"),0) if where!="executor.py" else (n,r("test_apex_exec.py"),r("test_apex_exec_fuzz.py"))
-with ThreadPoolExecutor(4) as ex: res=list(ex.map(one,range(len(M))))
+    r=lambda f,k="":subprocess.run([sys.executable,"-m","pytest","-q","-x","-p","no:cacheprovider","--tb=no","tests/"+f]+(["-k",k] if k else []),cwd=d,capture_output=True,text=True,timeout=100,env={**os.environ,"PYTHONPATH":d}).returncode
+    if where==X:
+        a=r("test_apex_coinbase_orders.py"); return (n,a,a or r("test_apex_exec_fuzz.py","coinbase"))
+    return (n,r("test_apex_trial.py"),0) if where in("paper.py","trial.py") else (n,r("test_apex_coinbase_read.py"),0) if where=="coinbase_read.py" else (n,r("test_apex_phone.py"),0) if where!="executor.py" else (n,r("test_apex_exec.py"),r("test_apex_exec_fuzz.py","direct"))
+k,n=map(int,(sys.argv[1] if len(sys.argv)>1 else "1/1").split("/")); todo=[i for i in range(len(M)) if i%n==k-1]
+with ThreadPoolExecutor(int(sys.argv[2]) if len(sys.argv)>2 else 4) as ex: res=list(ex.map(one,todo))
 for n,s,f in res: print(f"{'caught' if s or f else 'MISSED':7} scripted={'fail' if s else 'pass'} fuzz={'fail' if f else 'pass'}  {n}")
 print(sum(bool(s or f) for _,s,f in res),"of",len(res),"caught")

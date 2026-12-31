@@ -12,7 +12,7 @@ from .phone import KILL_WORDS, Phone
 from .signals import run_once
 
 log = logging.getLogger(__name__)
-QUARTER, AFTER, RETRY, POLL = 900, 90, 60, 15      # run 90s past each quarter, once the bar has settled
+QUARTER, AFTER, RETRY, LOOK, POLL = 900, 90, 60, 60, 15      # run 90s past each quarter, once the bar has settled
 DEAF_AFTER = 30 * 60
 DEAF, MUTE = "the engine cannot hear your phone", "the engine cannot send alerts to your phone"
 try:
@@ -25,6 +25,7 @@ class Runner:
     def __init__(self, executor: Executor, feed: Callable, phone: Phone):
         self.x, self.feed, self.phone, self.led = executor, feed, phone, executor.led
         self.next_run = 0                           # run at once when started
+        self.next_look = 0
         self.heard = None
         self.reply_after = self.report_at = 0
 
@@ -47,6 +48,17 @@ class Runner:
                     self.led.set("phone:mute", None)
                 else:
                     self._cannot_send(now)
+            self.next_look = now + LOOK
+        elif now >= self.next_look and any(self.led.position(k) for k in self.x.engines):
+            self.next_look = now + LOOK
+            try:                                    # a stop that went off without filling cannot wait a quarter hour
+                fine = self.x.tick([], now, None)
+            except Exception as e:
+                log.exception("look failed"); fine = False
+                self._quiet(self.x.alert, "critical", "engine_error", f"{type(e).__name__}: {e}")
+            if not fine:
+                self.next_run = min(self.next_run, now + RETRY)
+            self._quiet(self._news)
         if now >= self.report_at:                   # every minute until the phone has been told it is closed
             self._quiet(self._kill_report, now); self.report_at = now + RETRY
         if not self._quiet(self.phone.flush, now):

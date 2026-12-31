@@ -294,3 +294,36 @@ def test_long_outage_alerts_once(rig):
     rig.enter(); rig.ex.online = False
     for _ in range(8): rig.tick()
     assert rig.codes().count("exchange_unreachable") == 1; rig.ex.online = True; rig.tick(); rig.ok("btc8")
+
+
+# ---- a stop that goes off but does not fill (Coinbase has only stop-limit orders)
+@pytest.mark.parametrize("crash", [60_000, 60_001])         # 60,001: half of it fills on the way
+def test_stop_jumped_over_is_closed_at_market(rig, crash):
+    rig.ex.stop_width = 0.05; rig.enter(); rig.ex.move("BTC", crash); assert rig.ex.engine_position("btc8")
+    rig.t += 60; rig.ex.now = rig.t; rig.x.tick([], rig.t, None); rig.ok(); assert "stop_stuck" in rig.codes()
+
+
+def test_normal_stop_needs_no_rescue(rig):
+    rig.ex.stop_width = 0.05; rig.enter(); rig.ex.move("BTC", 52_500); rig.tick(); rig.ok(); assert "stop_stuck" not in rig.codes()
+
+
+def test_rescue_waits_until_the_stuck_stop_is_really_gone(rig):
+    """Selling at market while the old stop may still fill would sell twice."""
+    rig.ex.stop_width = 0.05; rig.enter(); rig.ex.move("BTC", 60_000); n = len(rig.ex.orders)
+    rig.ex.faults = [("cancel", "lost_request")]; assert not rig.tick(); assert len(rig.ex.orders) == n
+    rig.tick(dt=60); rig.ok(); assert rig.ex.net["BTC"] == 0
+
+
+def test_stuck_stop_fills_just_before_the_rescue(rig):
+    rig.ex.stop_width = 0.05; rig.enter(); rig.ex.move("BTC", 60_000); real = rig.ex.cancel
+    def late(cid): rig.ex.move("BTC", 53_000); return real(cid)
+    rig.ex.cancel = late; rig.tick(); rig.ok(); assert rig.ex.net["BTC"] == 0
+
+
+def test_the_quick_look_takes_no_signals_and_raises_no_price_alarm(rig):
+    rig.t += STEP; rig.ex.now = rig.t; rig.x.tick([Signal("btc8", "enter", rig.t, -1, 1000.0, 50_000.0)], rig.t, None)
+    assert not rig.ex.orders and "stale_data" not in rig.codes()
+
+
+def test_market_order_still_working_means_run_again_soon(rig):
+    rig.ex.faults = [("submit", "partial")]; assert not rig.enter(); assert rig.tick(dt=60)

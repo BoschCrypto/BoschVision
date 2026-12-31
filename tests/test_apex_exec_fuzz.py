@@ -15,12 +15,12 @@ SPECS = [EngineSpec("btc8", "BTC", 0.01, 2.0, tick=5.0), EngineSpec("btc1", "BTC
 SEEDS, BASE, BLOCKS = int(os.environ.get("APEX_FUZZ_SEEDS", 160)), int(os.environ.get("APEX_FUZZ_BASE", 0)), 8
 
 
-def episode(seed, path):
-    rng = random.Random(seed); ex = FakeExchange(rng=rng); alerts = []
+def episode(seed, path, wrap=lambda ex, path: ex):
+    rng = random.Random(seed); ex = FakeExchange(rng=rng, stop_width=[None, .01, .03][seed % 3]); alerts = []
 
     def boot():
         led = Ledger(path); led.db.execute("PRAGMA synchronous=OFF")
-        return Executor(ex, led, SPECS, alert=lambda *a: alerts.append(a[1]))
+        return Executor(wrap(ex, path), led, SPECS, alert=lambda *a: alerts.append(a[1]))
     x, t, sent, killed = boot(), 1_800_000_000, [], False
     stats = dict(crash=0, entries=0, clean=0)
 
@@ -60,9 +60,20 @@ def episode(seed, path):
     stats["entries"] = len(seen); return stats
 
 
+def _via_coinbase(ex, path):
+    from tests.fake_coinbase import adapter
+    return adapter(ex, path)
+
+
+def _via_coinbase_refusing(ex, path):
+    from tests.fake_coinbase import adapter
+    return adapter(ex, path, dup="refuse")
+
+
+@pytest.mark.parametrize("wrap", [lambda ex, path: ex, _via_coinbase, _via_coinbase_refusing], ids=["direct", "coinbase", "coinbase-refusing"])
 @pytest.mark.parametrize("block", range(BLOCKS))
-def test_random_failures(block, tmp_path):
+def test_random_failures(block, wrap, tmp_path):
     tot = dict(crash=0, entries=0, clean=0)
     for i in range(SEEDS // BLOCKS):
-        for k, v in episode(BASE + block * 1_000_000 + i, str(tmp_path / f"{i}.db")).items(): tot[k] += v
+        for k, v in episode(BASE + block * 1_000_000 + i, str(tmp_path / f"{i}.db"), wrap).items(): tot[k] += v
     print(tot); assert tot["crash"] and tot["entries"] and tot["clean"]     # the test must actually exercise things

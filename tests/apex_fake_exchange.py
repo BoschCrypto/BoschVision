@@ -28,6 +28,8 @@ class FakeExchange:
     in_flight: list = field(default_factory=list)    # sent, unanswered, and still travelling
     fake_equity: list = field(default_factory=list)
     log: list = field(default_factory=list)
+    limits: dict = field(default_factory=dict)       # client_id -> its own limit price, if the order carried one
+    stop_width: float | None = None                  # stops are stop-LIMIT orders: how far past the trigger they may still fill
 
     # ---- the outside world
     def deliver(self) -> None:
@@ -40,15 +42,20 @@ class FakeExchange:
     def move(self, symbol: str, price: float) -> None:
         self.prices[symbol] = price
         for cid, (rq, v) in list(self.orders.items()):
-            if v.status == "OPEN" and rq.stop_price and rq.symbol == symbol and (price - rq.stop_price) * rq.side >= 0:
-                self._fill(cid, rq.qty - v.filled)
+            if v.status != "OPEN" or not rq.stop_price or rq.symbol != symbol: continue
+            if v.triggered or (price - rq.stop_price) * rq.side >= 0:
+                limit = self.limits.get(cid) or (rq.stop_price * (1 + rq.side * self.stop_width) if self.stop_width else None)
+                if limit is None or (price - limit) * rq.side <= 0: self._fill(cid, rq.qty - v.filled)
+                elif not v.triggered:
+                    if rq.qty > 1 and int(price) % 2: self._fill(cid, rq.qty // 2)         # sometimes part of it got through
+                    rq, v = self.orders[cid]; self.orders[cid] = (rq, replace(v, triggered=True))
 
     def _fill(self, cid: str, qty: int) -> None:
         rq, v = self.orders[cid]; px = self.prices[rq.symbol]
         self.net[rq.symbol] = self.net.get(rq.symbol, 0) + rq.side * qty
         self.cash -= rq.side * qty * self.size[rq.symbol] * px
         n = v.filled + qty
-        self.orders[cid] = (rq, replace(v, filled=n, avg_price=(v.avg_price * v.filled + px * qty) / n, status="FILLED" if n == rq.qty else "OPEN"))
+        self.orders[cid] = (rq, replace(v, filled=n, avg_price=(v.avg_price * v.filled + px * qty) / n, status="FILLED" if n == rq.qty else "OPEN", triggered=v.triggered and n < rq.qty))
 
     def _gate(self, op: str) -> str | None:
         self.log.append(op)
@@ -109,4 +116,4 @@ class FakeExchange:
     def engine_position(self, engine: str) -> int:
         return sum(rq.side * v.filled for c, (rq, v) in self.orders.items() if c.split(":")[0] == engine)
     def engine_stops(self, engine: str) -> int:
-        return sum(rq.qty - v.filled for c, (rq, v) in self.orders.items() if c.split(":")[0] == engine and rq.stop_price and v.status == "OPEN")
+        return sum(rq.qty - v.filled for c, (rq, v) in self.orders.items() if c.split(":")[0] == engine and rq.stop_price and v.status == "OPEN" and not v.triggered)

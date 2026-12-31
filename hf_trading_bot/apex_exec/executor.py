@@ -64,16 +64,18 @@ class Executor:
             self.led.set("peak", max(peak + amount, 0.0) or None)
 
     # ---------------------------------------------------------------- one run
-    def tick(self, signals: Iterable[Signal], now: int, data_time: int) -> bool:
+    def tick(self, signals: Iterable[Signal], now: int, data_time: Optional[int]) -> bool:
         """One pass. True means every position has a confirmed stop and no order is in doubt.
-        False means run it again within a minute, not at the next quarter hour. Repeating is always safe."""
+        False means run it again within a minute, not at the next quarter hour. Repeating is always safe.
+        data_time None is the every-minute look between runs: it guards and closes, but takes no signals."""
         self.now = now
         if not self.led.acquire(self.owner, now, self.cfg.lease):
             return False
         try:
             self._run(list(signals), data_time)
             self.led.set("unreachable", False)
-            return not any(self._uncovered(k) for k in self.engines) and not self.led.orders(live=True, status="INTENT")
+            return not any(self._uncovered(k) for k in self.engines) and not self.led.orders(live=True, status="INTENT") \
+                and not any(o["role"] != "stop" for o in self.led.orders(live=True))
         except (ExchangeDown, UnknownOutcome) as e:
             self._warn_if_exposed()
             if not self.led.get("unreachable"):
@@ -83,13 +85,15 @@ class Executor:
         finally:
             self.led.release(self.owner)
 
-    def _run(self, signals: list[Signal], data_time: int) -> None:
+    def _run(self, signals: list[Signal], data_time: Optional[int]) -> None:
         self._settle_open_orders()
+        self._rescue()
         self._protect_all()                             # protection first, before anything optional
         equity = self._check_drawdown()
         halted = self.led.get("halted")
-        fresh = 0 <= self.now - data_time <= self.cfg.max_data_age
-        self._edge("stale_data", not fresh, "warning", "Price data is stale. No new entries; stops stay in force.")
+        fresh = data_time is not None and 0 <= self.now - data_time <= self.cfg.max_data_age
+        if data_time is not None:
+            self._edge("stale_data", not fresh, "warning", "Price data is stale. No new entries; stops stay in force.")
         if halted:
             self._edge("halted", True, "critical", f"HALTED: {halted}. Closing everything.")
             for key in self.engines:
@@ -133,19 +137,23 @@ class Executor:
         else:
             self.alert("critical", "order_unconfirmed", f"{client_id}: no answer. It may be live; checking again next run.")
             return "INTENT"                             # settled on the next run, under the same id
-        self.led.update(client_id, v.status, v.filled, v.avg_price)
+        self._note(client_id, v)
         return v.status
+
+    def _note(self, client_id: str, v: OrderView) -> None:
+        self.led.update(client_id, v.status, v.filled, v.avg_price)
+        if v.triggered != bool(self.led.get(f"triggered:{client_id}")):
+            self.led.set(f"triggered:{client_id}", v.triggered)
 
     def _refresh(self, client_id: str) -> str:
         v = self.ex.get_order(client_id)
         if v is not None:
-            self.led.update(client_id, v.status, v.filled, v.avg_price)
+            self._note(client_id, v)
         return self.led.order(client_id)["status"]
 
     def _cancel(self, client_id: str) -> str:
         try:
-            v = self.ex.cancel(client_id)
-            self.led.update(client_id, v.status, v.filled, v.avg_price)
+            self._note(client_id, self.ex.cancel(client_id))
         except (OrderRejected, UnknownOutcome):
             self._refresh(client_id)                    # e.g. it filled a moment before we cancelled
         return self.led.order(client_id)["status"]
@@ -175,7 +183,8 @@ class Executor:
     # ---------------------------------------------------------------- positions and protection
     def _uncovered(self, key: str) -> int:
         """Contracts with no confirmed stop resting at the exchange."""
-        resting = sum(o["qty"] - o["filled"] for o in self.led.orders(engine=key, role="stop") if o["status"] == "OPEN")
+        resting = sum(o["qty"] - o["filled"] for o in self.led.orders(engine=key, role="stop")
+                      if o["status"] == "OPEN" and not self.led.get(f"triggered:{o['client_id']}"))
         return max(0, abs(self.led.position(key)) - resting)
 
     def _warn_if_exposed(self) -> None:
@@ -236,6 +245,20 @@ class Executor:
             side = 1 if pos > 0 else -1
             stop = last["avg_price"] - side * self.led.get(f"dist:{last['client_id']}")
             self._new_order(key, "stop", -side, abs(pos) - covered, self.engines[key].on_grid(stop))
+
+    def _rescue(self) -> None:
+        """Coinbase has no stop-market order, only stop-limit: in a crash the price can jump past the limit and leave a stop
+        that went off but did not fill. It protects nothing, so take it down first, then close what is left at market."""
+        for o in self.led.orders(role="stop", live=True):
+            key, cid = o["engine"], o["client_id"]
+            if o["status"] != "OPEN" or not self.led.get(f"triggered:{cid}"):
+                continue
+            if self._cancel(cid) not in FINAL:
+                continue                                # not confirmed gone: an exit now could sell twice. Next run.
+            if self.led.position(key):
+                self.alert("critical", "stop_stuck", f"{key}: the stop went off but {abs(self.led.position(key))} contracts did not fill. Closing them at market.")
+                self._want_exit(key, "stop did not fill")
+                self._work_exit(key)
 
     def _cancel_stops(self, key: str) -> None:
         for o in self.led.orders(engine=key, role="stop", live=True):
