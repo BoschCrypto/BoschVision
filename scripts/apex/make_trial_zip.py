@@ -47,6 +47,7 @@ def main(out, cfg):
     d = "ApexTrial/"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for f in [f"{ROOT}/hf_trading_bot/__init__.py", *sorted(glob.glob(f"{ROOT}/hf_trading_bot/apex_exec/*.py"))]:
+            if f.endswith("coinbase_orders.py"): continue           # the trial must not even contain code that can send real orders
             z.write(f, d + "app/" + os.path.relpath(f, ROOT))
         for name, title, body in [("1 PRACTICE", "Apex PRACTICE", ONCE.format(cmd="practice")), ("2 START TRIAL", "Apex TRIAL - leave open", RUN.format(cmd="run")),
                                   ("3 REPORT", "Apex report", ONCE.format(cmd="report")), ("4 TURN BACK ON", "Apex turn back on", ONCE.format(cmd="resume"))]:
