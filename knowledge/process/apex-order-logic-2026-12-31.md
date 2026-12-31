@@ -111,6 +111,8 @@ caps it until the market order fills. If the engine's computer is off at that mo
 
 ### Found while building
 - A market order still working at the end of a run was looked at a quarter hour later; now within a minute.
+- A leftover stop that could not be cancelled after an exit was looked at a quarter hour later; now within a minute. It could have opened
+  a position nobody asked for. (Found because a sabotage check was missed.)
 - An accepted order whose read-back failed was first reported as "nothing happened". Now "unknown", so it is looked up.
 
 ### Only a real test can settle

@@ -69,7 +69,8 @@ M+=[("pretend fees forgotten",'- side * value - FEE * value)','- side * value)',
 ("missing prices guessed",'raise ExchangeDown(f"Coinbase prices','return None; raise ExchangeDown(f"Coinbase prices',"paper.py"),
 ("trial alerts not labelled",'f"[{self.label}] {title}"','title',"trial.py")]
 X="coinbase_orders.py"
-M+=[("stuck stop never rescued",'        self._rescue()\n','        pass\n',"executor.py"),
+M+=[("leftover stop called fine",'self._uncovered(k) or self._leftover(k)','self._uncovered(k)',"executor.py"),
+("stuck stop never rescued",'        self._rescue()\n','        pass\n',"executor.py"),
 ("stuck stop counted as protection",""" and not self.led.get(f"triggered:{o['client_id']}"))""",')',"executor.py"),
 ("rescue before the old stop is gone",'            if self._cancel(cid) not in FINAL:','            if self._cancel(cid) and False:',"executor.py"),
 ("half-done market order called settled",'and not any(o["role"] != "stop" for o in self.led.orders(live=True))','and True',"executor.py"),

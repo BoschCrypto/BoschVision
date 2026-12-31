@@ -203,3 +203,14 @@ def test_starts_on_windows_which_has_no_time_zone_list():
 def test_a_stop_that_did_not_fill_is_closed_within_a_minute(w):
     w.go(60); w.ex.stop_width = 0.05; w.ex.move("BTC", w.ex.prices["BTC"] * 1.4); assert w.ex.net["BTC"]
     w.go(75); assert not w.ex.net["BTC"] and "Stop did not fill completely" in w.titles()
+
+
+def test_a_look_that_leaves_something_open_is_repeated_within_a_minute(w):
+    """The rescue closes the position but another stop cannot be cancelled: with no position left, only the retry looks again."""
+    w.go(60); assert w.ex.net["BTC"]; real, calls = w.r.x.tick, []
+    def tick(signals, now, data_time):
+        calls.append((now, data_time)); ok = real(signals, now, data_time)
+        if data_time is None and len([c for c in calls if c[1] is None]) == 1: w.r.x._want_exit("btc_8h_ls", "test"); real(signals, now, None); return False
+        return ok
+    w.r.x.tick = tick; w.go(150); looks = [n for n, d in calls if d is None]; runs = [n for n, d in calls if d is not None]
+    assert looks and runs and runs[0] - looks[0] <= 75

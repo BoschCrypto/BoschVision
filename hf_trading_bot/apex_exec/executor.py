@@ -65,7 +65,7 @@ class Executor:
 
     # ---------------------------------------------------------------- one run
     def tick(self, signals: Iterable[Signal], now: int, data_time: Optional[int]) -> bool:
-        """One pass. True means every position has a confirmed stop and no order is in doubt.
+        """One pass. True means every position has a confirmed stop, no stop is left over and no order is in doubt.
         False means run it again within a minute, not at the next quarter hour. Repeating is always safe.
         data_time None is the every-minute look between runs: it guards and closes, but takes no signals."""
         self.now = now
@@ -74,7 +74,7 @@ class Executor:
         try:
             self._run(list(signals), data_time)
             self.led.set("unreachable", False)
-            return not any(self._uncovered(k) for k in self.engines) and not self.led.orders(live=True, status="INTENT") \
+            return not any(self._uncovered(k) or self._leftover(k) for k in self.engines) and not self.led.orders(live=True, status="INTENT") \
                 and not any(o["role"] != "stop" for o in self.led.orders(live=True))
         except (ExchangeDown, UnknownOutcome) as e:
             self._warn_if_exposed()
@@ -186,6 +186,10 @@ class Executor:
         resting = sum(o["qty"] - o["filled"] for o in self.led.orders(engine=key, role="stop")
                       if o["status"] == "OPEN" and not self.led.get(f"triggered:{o['client_id']}"))
         return max(0, abs(self.led.position(key)) - resting)
+
+    def _leftover(self, key: str) -> bool:
+        """A stop larger than the position would open a new trade when it goes off. It cannot wait a quarter hour."""
+        return sum(o["qty"] - o["filled"] for o in self.led.orders(engine=key, role="stop", live=True)) > abs(self.led.position(key))
 
     def _warn_if_exposed(self) -> None:
         bare = {k: self._uncovered(k) for k in self.engines if self._uncovered(k)}

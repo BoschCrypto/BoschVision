@@ -327,3 +327,9 @@ def test_the_quick_look_takes_no_signals_and_raises_no_price_alarm(rig):
 
 def test_market_order_still_working_means_run_again_soon(rig):
     rig.ex.faults = [("submit", "partial")]; assert not rig.enter(); assert rig.tick(dt=60)
+
+
+def test_leftover_stop_means_run_again_soon(rig):
+    rig.enter(); rig.ex.faults = [("cancel", "lost_request")] * 9
+    assert not rig.tick(Signal("btc8", "exit", rig.t + 1)); assert rig.ex.net["BTC"] == 0 and rig.ex.engine_stops("btc8")
+    rig.ex.faults = []; assert rig.tick(dt=60); rig.ok()

@@ -99,6 +99,12 @@ def test_accepted_but_unreadable_is_unknown_never_nothing_happened(fx, tmp_path)
     with pytest.raises(UnknownOutcome): a.cancel("e:1:stop1")
 
 
+def test_refused_cancel_is_reported(fx, tmp_path):
+    a = adapter(fx, str(tmp_path / "d")); a.submit(rq("e:1:stop1", 2, 1, 52_000.0)); real = a.t.call
+    a.t.call = lambda m, p, *x, **k: dict(results=[dict(success=False, failure_reason="COMMANDER_REJECTED_CANCEL_ORDER")]) if p.endswith("batch_cancel") else real(m, p, *x, **k)
+    with pytest.raises(OrderRejected, match="COMMANDER"): a.cancel("e:1:stop1")
+
+
 class Says:
     """Answers whatever the test wants."""
     def __init__(self, **a): self.a = a
