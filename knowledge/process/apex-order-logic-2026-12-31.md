@@ -31,3 +31,8 @@ an accepted order the exchange briefly denied knowing was written off, leaving a
   An entry with an attached stop closes it, if the venue offers one. A stop also cannot guarantee its price in a gap.
 - Still to build: the exchange adapter (tick sizes, contract sizes, margin), a scheduler that honours the one-minute retry, live
   signals, phone alerts and kill button, the 30-day shadow run.
+
+## Added later the same day: live signals
+`signals.py` turns hourly prices into the frozen rules' signals, and `run_once()` joins it to the order logic. On real prices all
+five engines matched the simulator trade for trade, exit prices included (80 trades). Bad, missing or stale prices give no signals
+but stops are still maintained. SOL is `paper_only`: the order code refuses to open it. Still no exchange connection.

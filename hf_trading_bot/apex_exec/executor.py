@@ -261,6 +261,8 @@ class Executor:
     # ---------------------------------------------------------------- entries
     def _enter(self, s: Signal, equity: float) -> None:
         spec, cid = self.engines[s.engine], f"{s.engine}:{s.bar_end}"
+        if spec.paper_only:
+            return
         if (self.led.order(cid) or s.side not in (1, -1) or not 0 <= self.now - s.bar_end <= self.cfg.max_signal_age
                 or self.led.position(s.engine) or self.led.orders(engine=s.engine, live=True) or self.led.get(f"closing:{s.engine}")
                 or s.bar_end <= self._cycle_bar(s.engine)):

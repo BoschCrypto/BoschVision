@@ -44,6 +44,7 @@ class EngineSpec:
     weight: float = 1 / 3
     risk: float = 0.02
     cap: float = 3.0
+    paper_only: bool = False           # the executor refuses to open anything for these
 
 
 @dataclass(frozen=True)
