@@ -42,7 +42,7 @@ WORDS = {                              # code: (title, what to do)
     "equity_unreadable": ("Can't read the account value", "No new trades for now. Exits and stops still work."),
     "stale_data": ("Prices are old", "No new trades for now. Stops still work."),
     "engine_error": ("Engine error", "It keeps retrying every minute. If this repeats, press Close everything."),
-    "deaf": ("Kill switch was unreachable", "New trades were paused while the engine could not hear your phone."),
+    "deaf": ("Lost contact with your phone", "New trades are paused until alerts and the kill switch both work again."),
 }
 
 
@@ -133,8 +133,8 @@ class Phone:
             self.led.set("phone:since", since)
         return self.led.get("phone:pending", [])
 
-    def done(self) -> None:
-        self.led.set("phone:pending", [])
+    def keep(self, commands: list[str]) -> None:
+        self.led.set("phone:pending", commands)
 
 
 def load(path: str = CONFIG) -> Ntfy:

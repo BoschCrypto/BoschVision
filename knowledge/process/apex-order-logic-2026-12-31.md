@@ -21,7 +21,7 @@ an accepted order the exchange briefly denied knowing was written off, leaving a
 
     pytest tests/test_apex_exec.py tests/test_apex_exec_fuzz.py
     APEX_FUZZ_SEEDS=5000 pytest tests/test_apex_exec_fuzz.py      # wider search
-    python3 scripts/apex/sabotage_apex_exec.py                     # the 38 breakages
+    python3 scripts/apex/sabotage_apex_exec.py                     # the 40 breakages
 
 ## Not proven, and not built
 - Tested against a fake exchange written by the same author. A real one will misbehave in ways not imagined here.
@@ -47,8 +47,17 @@ after each quarter hour, and retries within a minute when unsure.
 - Messages are held back to stay within ntfy.sh's 250 a day, about 96 of which go to the silence alarm.
 
 Tested over HTTP with a stand-in, and once end to end against the real ntfy server software (docs of 2026-12-30) run locally.
-**Not tested: a real iPhone, or the public ntfy.sh.** ntfy documents that its iPhone app sometimes stops receiving alerts, so the
+**Tested on Waldo's iPhone over the public ntfy.sh, 2026-12-31 (test messages only, no engine):** Status, Close everything and YES
+all came back. Whether alerts pop up on the lock screen is still to be confirmed. ntfy documents that its iPhone app sometimes stops receiving alerts, so the
 exchange's own app stays the backup for closing positions. Messages pass through ntfy.sh unencrypted to its operator; the random topic
 names are the only lock. If the engine's computer is down, the kill switch is too: stops at the exchange still work.
 
     python -m hf_trading_bot.apex_exec.phone setup    then    ... phone test
+
+### Found in the live test
+ntfy.sh's free limit of 250 messages a day is counted per internet address. This cloud session shares its address with strangers who
+had used it up, so replies were refused (HTTP 429, code 42908) while commands could still be read. Changes:
+- Sending refused for 30 minutes now also pauses new trades (before, only a failure to *read* commands did).
+- Unanswered button presses are kept and answered within about a minute of sending working again; repeated taps get one answer.
+- "Everything is closed" is retried every minute instead of at the next quarter hour.
+**Before real money:** run the engine from its own internet address or with a paid ntfy plan, never from a shared one.

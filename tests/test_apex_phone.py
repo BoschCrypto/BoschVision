@@ -109,7 +109,7 @@ def test_old_commands_are_ignored_on_first_start_and_not_replayed(w):
 
 def test_no_new_trades_while_the_kill_switch_cannot_be_heard(w):
     w.t = T - 45 * 60; w.r.next_run = T; w.net.down = True; w.go(60 * 60)      # deaf for 45 min when a fresh signal arrives
-    assert not w.ex.orders; w.net.down = False; w.go(60); assert "Kill switch was unreachable" in w.titles()
+    assert not w.ex.orders; w.net.down = False; w.go(60); assert "Lost contact with your phone" in w.titles()
 
 
 def test_the_same_signal_is_traded_when_the_kill_switch_works(w):
@@ -165,3 +165,25 @@ def test_status_and_morning_message(w):
 
 def test_status_admits_a_missing_stop(w):
     w.go(60); w.x.led.db.execute("update orders set status='CANCELED' where role='stop'"); assert "WITHOUT A STOP" in w.r.status()
+
+
+def test_used_up_allowance_pauses_new_trades_and_kill_still_works(w):
+    w.t = T - 45 * 60; w.r.next_run = w.t; w.net.full = True; w.go(60 * 60)       # found on the real service 2026-12-31
+    assert not w.ex.orders and "cannot send" in w.x.led.get("no_entries")
+    w.net.full = False; w.go(16 * 60); assert not w.x.led.get("no_entries") and "Lost contact with your phone" in w.titles()
+
+
+def test_kill_works_while_alerts_are_refused(w):
+    w.go(60); w.net.full = True; w.tap("kill"); w.go(POLL); assert w.flat()
+    w.net.full = False; w.go(120); assert "Everything is closed" in w.titles()
+
+
+def test_a_question_is_answered_later_if_the_reply_was_refused(w):
+    w.go(60); w.net.full = True; w.tap("kill?"); w.tap("status"); w.go(60); w.net.full = False; w.go(120)
+    assert w.titles().count("Close everything?") == 1 and w.titles().count("Status") == 1 and not w.flat()
+
+
+def test_five_impatient_taps_get_one_answer(w):
+    w.go(60)
+    for _ in range(5): w.tap("status")
+    w.go(60); assert w.titles().count("Status") == 1

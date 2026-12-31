@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 class FakeNtfy:
     def __init__(self):
-        self.msgs, self.down, self.now, me = [], False, 0, self      # msgs: dict(id, topic, time, ...)
+        self.msgs, self.down, self.full, self.now, me = [], False, False, 0, self      # msgs: dict(id, topic, time, ...)
 
         class H(BaseHTTPRequestHandler):
             def log_message(self, *a): pass
@@ -19,6 +19,7 @@ class FakeNtfy:
                 raw = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()
                 if me.down: return self.reply(503)
                 topic = self.path.strip("/")
+                if me.full and not topic: return self.reply(429)      # the engine's allowance is used up, the phone's is not
                 m = dict(topic=topic, message=raw) if topic else json.loads(raw)
                 me.add(**m); self.reply(200, b"{}")
 
