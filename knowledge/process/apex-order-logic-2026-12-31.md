@@ -48,7 +48,8 @@ after each quarter hour, and retries within a minute when unsure.
 
 Tested over HTTP with a stand-in, and once end to end against the real ntfy server software (docs of 2026-12-30) run locally.
 **Tested on Waldo's iPhone over the public ntfy.sh, 2026-12-31 (test messages only, no engine):** Status, Close everything and YES
-all came back. Whether alerts pop up on the lock screen is still to be confirmed. ntfy documents that its iPhone app sometimes stops receiving alerts, so the
+all came back. Waldo confirmed at about 2 AM ET that the lock-screen alert
+works. One night's test: repeat it during the shadow run, since ntfy says iPhones can stop receiving alerts. ntfy documents that its iPhone app sometimes stops receiving alerts, so the
 exchange's own app stays the backup for closing positions. Messages pass through ntfy.sh unencrypted to its operator; the random topic
 names are the only lock. If the engine's computer is down, the kill switch is too: stops at the exchange still work.
 
