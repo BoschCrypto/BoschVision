@@ -72,6 +72,14 @@ def test_switched_off_with_positions_open_keeps_protecting_and_opens_nothing(w):
     assert not w.r.x.ex.armed; w.go(9 * 3600); assert not w.held()
 
 
+def test_each_lock_refuses_a_new_position_by_itself(w):
+    """With a position open the adapter must be able to send, so its own entry switch is the only lock left there."""
+    from hf_trading_bot.apex_exec import OrderRejected, OrderRequest
+    w.arm(); w.go(60); live.disarm(w.r); assert w.r.x.ex.armed and w.held(); n = len(w.cb.posts)
+    with pytest.raises(OrderRejected, match="new positions"): w.r.x.ex.submit(OrderRequest("btc_8h_ls:1", "BTC", 1, 1))
+    assert len(w.cb.posts) == n and w.r.led.get("no_entries") == live.OFF
+
+
 def test_switched_off_can_still_close_everything(w):
     w.arm(); w.go(60); live.disarm(w.r); w.boot(); w.tap("kill"); w.go(120); assert w.flat() and any("Everything is closed" in t for t in w.titles())
 
@@ -121,6 +129,10 @@ def spoil(w, what):
                                        ("no stop", "stop"), ("market", "market not open"), ("offline", "no answer"), ("key open to others", "chmod")])
 def test_any_problem_blocks_the_switch(w, what, word):
     assert not w.bad(); spoil(w, what); bad = w.bad(); assert bad and any(word in b for b in bad); assert "Fix the problems" in w.arm() and not w.r.on and not w.cb.posts
+
+
+def test_a_refused_order_is_reported_even_if_stops_are_fine(w):
+    w.cb.objections = ["PREVIEW_X"]; bad = w.bad(); assert [b.split(":")[0] for b in bad] == ["BTC order", "BTC stop", "ETH order", "ETH stop"]
 
 
 def test_wrong_clock_blocks_the_switch(w): assert "Computer clock" in w.bad(off=45)[0]

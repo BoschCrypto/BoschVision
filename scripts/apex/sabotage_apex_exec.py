@@ -99,7 +99,7 @@ M+=[("leftover stop called fine",'self._uncovered(k) or self._leftover(k)','self
 ("stop direction swapped",'"STOP_DIRECTION_STOP_UP" if rq.side > 0','"STOP_DIRECTION_STOP_UP" if rq.side < 0',X),
 ("stop limit off the price step",'/ tick) * tick','/ 1) * 1 + .01',X),
 ("price band refusal not learned",'any(w in why for w in TOO_WIDE)','False',X),
-("buy and sell swapped",'side="BUY" if rq.side > 0','side="BUY" if rq.side < 0',X),
+("buy and sell swapped",'  side="BUY" if rq.side > 0','  side="BUY" if rq.side < 0',X),
 ("cancel refusal ignored",'        if not r.get("success") and r.get("failure_reason")','        if False and r.get("failure_reason")',X),
 ("signature for the wrong address",'uri=f"{method} {HOST}{path}"','uri=f"{method} {path}"',X),
 ("key printed",'return "HttpTransport(key hidden)"','return f"HttpTransport({self._name})"',X)]
