@@ -77,6 +77,10 @@ class Ntfy:
                   "the exchange still work, but the phone kill switch may not. Use the exchange app if you want to close now.",
                   "critical", buttons=False, delay=f"{SILENT_AFTER}s", sequence_id="apex-silence")
 
+    def cancel_silence_alarm(self) -> None:
+        """For stopping on purpose. If we die instead, nobody calls this and the alarm goes off."""
+        self._open(urllib.request.Request(f"{self.base}/{self.alerts}/apex-silence", method="DELETE"))
+
     def poll(self, since: str) -> list[dict]:
         raw = self._open(urllib.request.Request(f"{self.base}/{self.commands}/json?poll=1&since={urllib.parse.quote(since)}"))
         return [m for m in map(json.loads, raw.decode().splitlines()) if m.get("event") == "message"]

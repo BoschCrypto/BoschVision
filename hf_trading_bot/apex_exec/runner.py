@@ -37,6 +37,7 @@ class Runner:
             except Exception as e:                  # a bug must not leave the engine dead and silent
                 log.exception("run failed"); ok = False
                 self._quiet(self.x.alert, "critical", "engine_error", f"{type(e).__name__}: {e}")
+            self._quiet(self._count, now, ok)
             self.next_run = (now // QUARTER + 1) * QUARTER + AFTER if ok else now + RETRY
             self._quiet(self._news)
             self.report_at = now
@@ -131,6 +132,15 @@ class Runner:
         if self.led.get("no_entries"):
             out.append(f"New trades paused: {self.led.get('no_entries')}")
         return "\n".join(out)
+
+    def _count(self, now: int, ok: bool) -> None:
+        """Uptime, for judging a trial: healthy runs, retries, and the longest stretch without a healthy run."""
+        s = self.led.get("runs") or dict(ok=0, bad=0, first=now, last=now, gap=0)
+        if ok:
+            s.update(ok=s["ok"] + 1, gap=max(s["gap"], now - s["last"]), last=now)
+        else:
+            s["bad"] += 1
+        self.led.set("runs", s)
 
     def _news(self) -> None:
         for k in self.x.engines:

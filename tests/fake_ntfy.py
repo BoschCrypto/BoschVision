@@ -23,6 +23,10 @@ class FakeNtfy:
                 m = dict(topic=topic, message=raw) if topic else json.loads(raw)
                 me.add(**m); self.reply(200, b"{}")
 
+            def do_DELETE(self):
+                topic, seq = self.path.strip("/").split("/")
+                me.msgs = [m for m in me.msgs if not (m["topic"] == topic and m.get("sequence_id") == seq and m["time"] > me.now)]; self.reply(200)
+
             def do_GET(self):
                 if me.down: return self.reply(503)
                 u = urllib.parse.urlparse(self.path); topic = u.path.split("/")[1]; since = urllib.parse.parse_qs(u.query)["since"][0]

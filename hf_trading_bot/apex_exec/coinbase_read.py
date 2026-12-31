@@ -7,6 +7,7 @@ So `feed` first checks that the contract is the one our sizing assumes, is open,
 """
 from __future__ import annotations
 
+import http.client
 import json
 import time
 import urllib.error
@@ -39,7 +40,7 @@ def http_get(url: str) -> Any:
         except urllib.error.HTTPError as e:
             if attempt == 2 or (e.code < 500 and e.code != 429):
                 raise
-        except OSError:
+        except (OSError, http.client.HTTPException, ValueError):      # no answer, or half of one
             if attempt == 2:
                 raise
         time.sleep(1 + attempt)

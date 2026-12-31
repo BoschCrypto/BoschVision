@@ -21,7 +21,7 @@ an accepted order the exchange briefly denied knowing was written off, leaving a
 
     pytest tests/test_apex_exec.py tests/test_apex_exec_fuzz.py
     APEX_FUZZ_SEEDS=5000 pytest tests/test_apex_exec_fuzz.py      # wider search
-    python3 scripts/apex/sabotage_apex_exec.py                     # the 50 breakages
+    python3 scripts/apex/sabotage_apex_exec.py                     # the 62 breakages
 
 ## Not proven, and not built
 - Tested against a fake exchange written by the same author. A real one will misbehave in ways not imagined here.
@@ -77,3 +77,17 @@ after three refusals the engine closes the position: safe, but every trade would
 Read once at 07:00 UTC: spread 0.010% BTC and 0.030% ETH; funding +7%/yr BTC, +12%/yr ETH (longs pay); overnight margin long / short
 21% / 26% BTC, 24% / 30% ETH. One moment, not an average. The paper simulator uses Alpaca prices, so its trades will differ slightly.
 **Still missing:** the order half (needs approval and a key) and the no-money trial runner.
+
+## Added 2026-12-31: the no-money trial
+`paper.py` (pretend exchange) and `trial.py`, packaged for Windows by `scripts/apex/make_trial_zip.py`. Pretend $10,000. Market orders walk
+Coinbase's live order book, stops are checked against one-minute prices (also for the time the computer was off) and fill 0.05% worse
+than their trigger, 0.10% fee per fill, hourly funding at Coinbase's rate, and overnight margin is enforced. BTC and ETH only.
+Simplifications: no delay between signal and fill, no partial fills, and funding missed while switched off uses the current rate.
+The zip holds the phone topics, which act as passwords: never commit it.
+
+Rehearsed from the zip on Python 3.11 with live Coinbase prices and a local ntfy server: practice trades, kill, stop, report, resume.
+**Not tested: Windows itself, and therefore the .bat files.**
+
+Coinbase account check the same day: an order *preview* for one BTC contract was refused, "US futures trading is not enabled for this
+account". Balance $0. Also to settle when building the order half: the connector lists stop-*limit* and bracket orders for futures, no plain
+stop-market, while the order logic assumes a stop that always fills once triggered.
