@@ -46,6 +46,15 @@ def test_switched_off_by_default(fx, tmp_path):
     assert not a.t.posts and a.positions() == {}
 
 
+@pytest.mark.parametrize("order", [rq(), rq("e:1:stop1", 2, 1, 52_000.0), rq("e:1:exit1", 2, 1)], ids=["entry", "stop", "exit"])
+@pytest.mark.parametrize("how", ["default", "off"])
+def test_main_switch_alone_blocks_every_kind_of_order(fx, tmp_path, order, how):
+    kw = {} if how == "default" else dict(armed=False)
+    a = co.CoinbaseFutures(FakeCoinbase(fx), str(tmp_path / "d"), fx.tick, lambda s: 1.0, fx.size, 1e9, entries=True, **kw)
+    with pytest.raises(OrderRejected, match="switched off"): a.submit(order)
+    assert not a.t.posts and not fx.orders
+
+
 def test_dollar_limit_stops_entries_but_never_exits_or_stops(fx, tmp_path):
     a = adapter(fx, str(tmp_path / "d"), max_order_usd=600)
     with pytest.raises(OrderRejected, match="limit"): a.submit(rq(qty=2))
