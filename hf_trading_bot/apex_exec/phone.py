@@ -43,6 +43,7 @@ WORDS = {                              # code: (title, what to do)
     "equity_unreadable": ("Can't read the account value", "No new trades for now. Exits and stops still work."),
     "stale_data": ("Prices are old", "No new trades for now. Stops still work."),
     "engine_error": ("Engine error", "It keeps retrying every minute. If this repeats, press Close everything."),
+    "money_moved": ("Deposit or withdrawal seen", ""),
     "deaf": ("Lost contact with your phone", "New trades are paused until alerts and the kill switch both work again."),
 }
 

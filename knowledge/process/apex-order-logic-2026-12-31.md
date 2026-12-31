@@ -145,3 +145,24 @@ Same history the rules were chosen on, spot prices instead of futures, engine al
 Python 3.15.3. The practice, phone alerts and the kill button all worked there, so Windows and the .bat files are now tested. Started flat at
 $10,000 with no signal on any engine at the 16:00 UTC bar. The simulator still held BTC and ETH shorts opened earlier (seen 2026-12-30), so
 the two will differ until those close. Thirty days end on 2027-01-30.
+
+## Added 2026-12-31: `live.py`, the last piece (OFF)
+Connects the tested engine, the Coinbase order adapter, live prices and the phone. No key exists, nobody has run it against Coinbase, and it is
+left out of the Windows trial package.
+
+- **Rehearsal by default.** `run` reads the real account and opens nothing until `arm`.
+- **`check`** reads and *previews* only: clock, key file, key permissions (a key that can move money out is refused), balance, foreign positions, market,
+  and whether Coinbase would accept a one-contract order and a stop with room to fill of 5%, 3% or 1.5%. The widest accepted one is used. This may settle the
+  price-band question without a real order.
+- **`arm`** needs every check to pass, a person at the keyboard, a "yes" to each signed go-live rule (Gates A-D and the money rule), and a typed
+  phrase. A changed limit or key switches it off again. It survives a restart, because a server reboot must not leave positions unattended.
+- **`disarm`** stops new trades only; open ones stay protected and close by the rules. `kill` also works when the engine is not running.
+- **Separate phone names from the trial**, or the trial's heartbeat would hide that the real engine is dead.
+- **Deposits and withdrawals**: with nothing open, a balance change over 2% is taken as money moved and the high-water mark moves along. Before
+  this, a withdrawal of 35% would have shut the engine down. Rule for Waldo: move money only while nothing is open.
+
+Found while building: the adapter asked for a price before *every* market order, so an exit could have failed because prices were unavailable. Now only
+new positions need one.
+
+**Order of events under the signed rules** (this corrects what Claude said on 2026-12-31, "decide on January 30"): 30 closed simulator trades comes
+around April 2027; before that, any real order, even one contract, needs Amendment 1 signed and its prerequisites met.

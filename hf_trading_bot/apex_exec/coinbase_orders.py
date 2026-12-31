@@ -1,7 +1,8 @@
-"""Coinbase US futures orders, in the shape the executor expects. NOT connected to anything yet.
+"""Coinbase US futures orders, in the shape the executor expects. Used only by live.py.
 
-Written from Coinbase's Advanced Trade API reference (read 2026-12-31). Two locks: `armed` is False unless the caller
-says otherwise, and every new order is checked against a dollar limit. With `armed` False it can read and cancel only.
+Written from Coinbase's Advanced Trade API reference (read 2026-12-31). Three locks: with
+`armed` False it can only read and cancel; with `entries` False it can protect and close positions but never open one; and
+every new position is checked against a dollar limit. Both switches are off unless the caller turns them on.
 
 Facts it relies on, from that reference:
   * a client_order_id that was used before does not create a second order; the first one is returned
@@ -99,14 +100,14 @@ class HttpTransport:
 
 class CoinbaseFutures:
     def __init__(self, transport: Any, db_path: str, ticks: dict[str, float], price: Callable[[str], float], sizes: dict[str, float],
-                 max_order_usd: float, armed: bool = False, clock: Callable[[], float] = time.time, sleep: Callable[[float], None] = time.sleep,
+                 max_order_usd: float, armed: bool = False, entries: bool = False, clock: Callable[[], float] = time.time, sleep: Callable[[float], None] = time.sleep,
                  uid: Callable[[str], str] = lambda cid: str(uuid.uuid5(NAMESPACE, cid))):
         self.t, self.ticks, self.price, self.sizes = transport, ticks, price, sizes
-        self.max_order_usd, self.armed, self.clock, self.sleep, self.uid = max_order_usd, armed, clock, sleep, uid
+        self.max_order_usd, self.armed, self.entries, self.clock, self.sleep, self.uid = max_order_usd, armed, entries, clock, sleep, uid
         self.by_product = {PRODUCTS[s][1]: s for s in ticks}
         self.db = sqlite3.connect(db_path, timeout=5, isolation_level=None); self.db.row_factory = sqlite3.Row
         self.db.executescript("""
-            create table if not exists x_orders(client_id text primary key, uid text unique not null, order_id text, symbol text, created integer);
+            create table if not exists x_orders(client_id text primary key, uid text unique not null, order_id text, symbol text, created integer, ref real);
             create table if not exists x_width(symbol text primary key, n integer);""")
 
     # ---------------------------------------------------------------- reading an order
@@ -175,14 +176,22 @@ class CoinbaseFutures:
             raise OrderRejected("real orders are switched off")
         if rq.symbol not in self.ticks or rq.side not in (1, -1) or type(rq.qty) is not int or rq.qty < 1:
             raise OrderRejected(f"not an order this engine may send: {rq}")
-        config, usd = self._config(rq)
-        if rq.stop_price is None and rq.client_id.count(":") == 1 and usd > self.max_order_usd:     # entries only: never block an exit
-            raise OrderRejected(f"${usd:,.0f} is over the ${self.max_order_usd:,.0f} limit per order")
-        self.db.execute("insert or ignore into x_orders(client_id,uid,symbol,created) values(?,?,?,?)",
-                        (rq.client_id, self.uid(rq.client_id), rq.symbol, int(self.clock())))
+        ref = rq.stop_price
+        if rq.client_id.count(":") == 1:                                    # a new position. Exits and stops never wait for a price
+            if not self.entries:
+                raise OrderRejected("new positions are switched off")
+            try:
+                ref = float(self.price(rq.symbol))
+            except Exception as e:
+                raise ExchangeDown(f"no price to check the size with: {e}") from e
+            usd = rq.qty * self.sizes[rq.symbol] * ref
+            if not 0 < usd <= self.max_order_usd:
+                raise OrderRejected(f"${usd:,.0f} is over the ${self.max_order_usd:,.0f} limit per order")
+        self.db.execute("insert or ignore into x_orders(client_id,uid,symbol,created,ref) values(?,?,?,?,?)",
+                        (rq.client_id, self.uid(rq.client_id), rq.symbol, int(self.clock()), ref))
         try:
             r = self.t.call("POST", "/orders", body=dict(client_order_id=self.uid(rq.client_id), product_id=PRODUCTS[rq.symbol][1],
-                                                         side="BUY" if rq.side > 0 else "SELL", order_configuration=config))
+                                                         side="BUY" if rq.side > 0 else "SELL", order_configuration=self._config(rq)))
         except ApiError as e:
             raise OrderRejected(str(e)) from e
         if r.get("success") is True and (r.get("success_response") or {}).get("order_id"):
@@ -197,14 +206,28 @@ class CoinbaseFutures:
             self.db.execute("insert into x_width values(?,1) on conflict(symbol) do update set n=min(n+1,?)", (rq.symbol, len(WIDTHS) - 1))
         raise OrderRejected(f"{why} {e.get('error_details') or e.get('message') or ''}".strip())
 
-    def _config(self, rq: OrderRequest) -> tuple[dict, float]:
+    def _config(self, rq: OrderRequest) -> dict:
         if rq.stop_price is None:
-            return {"market_market_ioc": {"base_size": str(rq.qty)}}, rq.qty * self.sizes[rq.symbol] * self.price(rq.symbol)
+            return {"market_market_ioc": {"base_size": str(rq.qty)}}
         tick = self.ticks[rq.symbol]; n = self.db.execute("select n from x_width where symbol=?", (rq.symbol,)).fetchone()
         limit = round(rq.stop_price * (1 + rq.side * WIDTHS[n["n"] if n else 0]) / tick) * tick
         text = lambda p: f"{p:.8f}".rstrip("0").rstrip(".")
         return {"stop_limit_stop_limit_gtc": {"base_size": str(rq.qty), "limit_price": text(limit), "stop_price": text(rq.stop_price),
-                                              "stop_direction": "STOP_DIRECTION_STOP_UP" if rq.side > 0 else "STOP_DIRECTION_STOP_DOWN"}}, 0.0
+                                              "stop_direction": "STOP_DIRECTION_STOP_UP" if rq.side > 0 else "STOP_DIRECTION_STOP_DOWN"}}
+
+    def preview(self, rq: OrderRequest) -> list[str]:
+        """Ask Coinbase whether it would accept this order. Places nothing. Returns its objections."""
+        r = self.t.call("POST", "/orders/preview", body=dict(product_id=PRODUCTS[rq.symbol][1], side="BUY" if rq.side > 0 else "SELL",
+                                                             order_configuration=self._config(rq)))
+        return [str(e) for e in r.get("errs") or []]
+
+    def key_rights(self) -> dict:
+        return self.t.call("GET", "/key_permissions")
+
+    def slippage(self, client_id: str, side: int, avg_price: float) -> Optional[float]:
+        """How much worse the fill was than the price we expected (entries) or the trigger (stops). None = not known."""
+        row = self._row(client_id)
+        return side * (avg_price / row["ref"] - 1) if row and row["ref"] and avg_price else None
 
     def cancel(self, client_id: str) -> OrderView:
         v = self.get_order(client_id)

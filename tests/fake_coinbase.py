@@ -9,7 +9,8 @@ BACK = {"OPEN": "OPEN", "FILLED": "FILLED", "CANCELED": "CANCELLED", "REJECTED":
 
 class FakeCoinbase:
     def __init__(self, fx, band=0.10, page=100, dup="return"):
-        self.fx, self.band, self.page, self.posts, self.dup = fx, band, page, [], dup       # dup: the reference describes both answers to a used id
+        self.fx, self.band, self.page, self.posts, self.dup = fx, band, page, [], dup                       # dup: the reference describes both answers to a used id
+        self.objections, self.rights = [], dict(can_view=True, can_trade=True, can_transfer=False)
 
     def _order(self, cid):
         rq, v = self.fx.orders[cid]
@@ -42,6 +43,10 @@ class FakeCoinbase:
             cid = body["order_ids"][0][2:]
             try: fx.cancel(cid); return dict(results=[dict(success=True, order_id="x-" + cid)])
             except OrderRejected: return dict(results=[dict(success=False, failure_reason="ORDER_IS_FULLY_FILLED", order_id="x-" + cid)])
+        if path == "/orders/preview":
+            (_, c), = body["order_configuration"].items(); far = "stop_price" in c and abs(float(c["limit_price"]) / float(c["stop_price"]) - 1) > self.band
+            return dict(errs=self.objections + (["PREVIEW_STOP_LIMIT_PRICE_EXCEEDS_PRICE_BAND"] if far else []))
+        if path == "/key_permissions": return dict(self.rights)
         if path == "/orders/historical/batch":
             fx._gate("open_orders" if "order_status" in q else "get_order"); i = int(q.get("cursor", 0))
             hits = [self._order(c) for c, (rq, v) in fx.orders.items() if fx.hidden.get(c, 0) <= fx.now and q.get("order_status") in (None, BACK[v.status]) and q.get("product_ids") in (None, PRODUCTS[rq.symbol][1])]
@@ -54,6 +59,6 @@ class FakeCoinbase:
 
 
 def adapter(fx, path, **kw):
-    kw = dict(max_order_usd=1e9, armed=True, uid=lambda c: c, sleep=lambda s: None) | kw
+    kw = dict(max_order_usd=1e9, armed=True, entries=True, uid=lambda c: c, sleep=lambda s: None) | kw
     t = kw.pop("transport", None) or FakeCoinbase(fx, dup=kw.pop("dup", "return")); kw.pop("dup", None)
     return CoinbaseFutures(t, path, fx.tick, lambda s: fx.prices[s], fx.size, clock=lambda: fx.now, **kw)

@@ -42,6 +42,7 @@ def rq(cid="e:1", qty=2, side=-1, stop=None, s="BTC"): return OrderRequest(cid, 
 def test_switched_off_by_default(fx, tmp_path):
     a = co.CoinbaseFutures(FakeCoinbase(fx), str(tmp_path / "d"), fx.tick, lambda s: 1.0, fx.size, 1e9)
     with pytest.raises(OrderRejected, match="switched off"): a.submit(rq())
+    assert not a.entries
     assert not a.t.posts and a.positions() == {}
 
 
@@ -199,6 +200,21 @@ def test_no_connection_at_all_means_nothing_was_sent(web):
 def test_the_key_never_shows(web): assert "BEGIN" not in repr(web["t"]) and "apiKeys" not in repr(web["t"])
 
 
-def test_nothing_in_the_trial_can_reach_this_file():
-    from hf_trading_bot.apex_exec import paper, runner, trial
-    for m in (paper, runner, trial): assert "coinbase_orders" not in inspect.getsource(m)
+def test_only_the_live_program_can_reach_this_file():
+    import glob, os
+    for p in glob.glob(os.path.dirname(co.__file__) + "/*.py"):
+        text = open(p, encoding="utf-8").read()
+        if not p.endswith(("coinbase_orders.py", "live.py", "__init__.py")): assert "coinbase_orders" not in text and "live import" not in text, p
+
+
+def test_exits_and_stops_never_wait_for_a_price(fx, tmp_path):
+    a = adapter(fx, str(tmp_path / "d")); a.submit(rq())
+    def broken(s): raise RuntimeError("no prices")
+    a.price = broken; a.submit(rq("e:1:stop1", 2, 1, 52_000.0)); assert a.submit(rq("e:1:exit1", 2, 1)).status == "FILLED"
+    with pytest.raises(ExchangeDown): a.submit(rq("e:2"))
+
+
+def test_entries_off_still_protects_and_closes(fx, tmp_path):
+    a = adapter(fx, str(tmp_path / "d")); a.submit(rq()); a.entries = False
+    with pytest.raises(OrderRejected, match="new positions"): a.submit(rq("e:2"))
+    a.submit(rq("e:1:stop1", 2, 1, 52_000.0)); assert a.submit(rq("e:1:exit1", 2, 1)).status == "FILLED"

@@ -1,8 +1,7 @@
-"""Apex order execution: venue-neutral, crash-safe, and connected to nothing.
+"""Apex order execution: venue-neutral and crash-safe.
 
-There is deliberately no exchange adapter in this package. `Executor` talks to
-the `Exchange` protocol; the only implementation is the fault-injecting fake
-used by the tests. It never touches the Apex paper simulator.
+`Executor` talks to the `Exchange` protocol. `paper.py` pretends (the trial); `coinbase_orders.py` is real and is reached
+only through `live.py`, which is off until a person switches it on. Nothing here touches the Apex paper simulator.
 """
 from .executor import Config, Executor
 from .signals import ENGINES, Bar, Rules, decide, run_once
