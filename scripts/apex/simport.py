@@ -47,7 +47,9 @@ def daily_lookup(hours, now, n):
         return by.get(day(d0))
     return f
 
-def run(hours, start_ms, cash0=10_000.0, weight=33.33, risk=2.0, cap=3.0, fee_pct=0.06, carry_yr=10.0, keys=None, slip_pct=0.0, spec_list=None, entry_filter=None, trail_atr=None, ref_hours=None, max_defer=1):
+def run(hours, start_ms, cash0=10_000.0, weight=33.33, risk=2.0, cap=3.0, fee_pct=0.06, carry_yr=10.0, keys=None, slip_pct=0.0, spec_list=None, entry_filter=None, trail_atr=None, ref_hours=None, max_defer=1, stop_fill=None):
+    # stop_fill(asset, side, stop, hour_bar) -> fill price for a stop that was hit in that hour. Default None = at the
+    # stop itself, or at the hour's open after a gap: today's behaviour.
     # ref_hours / max_defer: PROPOSAL, default off. With a reference feed, a stop
     # fill is executed only when that feed's bar for the same hour also went
     # through the stop, OR the engine's own CLOSE is beyond it (closes proved
@@ -140,7 +142,8 @@ def run(hours, start_ms, cash0=10_000.0, weight=33.33, risk=2.0, cap=3.0, fee_pc
             elif not stop_hit:
                 s["defer"] = 0
             if stop_hit:
-                if s["side"] == 1: close(e, s["stop"] if h["o"] > s["stop"] else h["o"], t, "stop")
+                if stop_fill is not None: close(e, stop_fill(sp["asset"], s["side"], s["stop"], h), t, "stop")
+                elif s["side"] == 1: close(e, s["stop"] if h["o"] > s["stop"] else h["o"], t, "stop")
                 else: close(e, s["stop"] if h["o"] < s["stop"] else h["o"], t, "stop")
             # ratchet the stop AFTER this bar's stop check, so it binds only on later bars
             if trail_atr is not None and s["side"] != 0 and s["tatr"]:

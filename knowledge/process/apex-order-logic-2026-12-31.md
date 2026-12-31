@@ -121,3 +121,22 @@ caps it until the market order fills. If the engine's computer is off at that mo
 - whether `trigger_status` says STOP_TRIGGERED as soon as a stop goes off, and whether the triggered part keeps the same order id
 - whether the two ways of adding up the balance agree while a position is open (if not, the engine refuses to trade)
 - how market orders are treated just before, during and after a closed session
+
+## Added 2026-12-31: what stop-limit orders cost in the five-year backtest
+`scripts/apex/stop_limit_backtest.py DATADIR`: 2021-11-10 to 2026-11-10, frozen rules, $10,000, every stop priced from Coinbase one-minute
+spot candles. Assumptions were written down before the first run. Baseline reproduces the November result (+35.2% now, +35.1% then).
+
+| stops | fee 0.06%, no slippage | fee 0.10%, slippage 0.10% | worst drop |
+|---|---:|---:|---:|
+| fill exactly at the trigger (old) | +35.2%/yr | +28.9%/yr | -19.0% / -20.7% |
+| normal, 5% limit | +34.6% | +28.6% | -18.8% / -20.9% |
+| pessimistic (worst price of the minute), 5% limit | +33.6% | +27.4% | -19.0% / -21.4% |
+
+- With a 5% or 3% limit **no stop got stuck**. With 1.5%, one or two did, in the pessimistic case only.
+- Worst fill in the pessimistic case: 2.7% past the trigger (BTC, 2024-12-05).
+- So the stop-limit itself cost nothing here; the difference is ordinary slippage.
+
+**Not in this history:** none of the very worst minutes landed on a stop. If one had: BTC (8.8%) about 2.4% of the account on a typical position,
+8.9% on the largest; ETH (12.4%) 1.7% and 4.2%. All engines at the largest combined exposure (162% of the account): roughly 15%.
+Same history the rules were chosen on, spot prices instead of futures, engine always switched on. The planning numbers (10-20%/yr, -30% to
+-40%) stay as they are.
