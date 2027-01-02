@@ -35,3 +35,15 @@ stretches together, without costs, shuffled histories average Sharpe 0.09 and th
 - Only five lookbacks are corrected for. Coins, engines and entry rule were chosen knowing this history, after many more tries than five. Nothing run on the
   same five years can fix that; the unseen-coins test (inconclusive) and the live record can.
 - Edge odds moved from about 60% to about 65%: a judgement, not a calculation.
+
+## Added 2027-01-02: how much can 30 trades tell? (Gate B and kill rule 3)
+30 trades drawn at random from the backtest's 338 (fee 0.10%, slippage 0.10%), winners shrunk to get weaker worlds:
+
+| true profit factor | passes Gate B (1.3 or better) | trips kill rule 3 (below 1.0) |
+|---|---:|---:|
+| 2.0, as backtested | 67% | 23% |
+| 1.4, a modest edge | 49% | 37% |
+| 1.0, no edge | 30% | 55% |
+
+30 trades are a check for something broken, not a verdict on the edge. Nothing in the signed rules was changed. If Waldo wants to change them: in
+writing, with the reason, and not during a run of wins or losses.
