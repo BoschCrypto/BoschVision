@@ -16,3 +16,17 @@ research/committee/
 
 # Daily study task log (local runtime output)
 study-cycle.log
+
+# Price cache: 29MB of bars, rebuildable with `hf-bot ximport`. Not source.
+data/bars/
+
+# Apex engine: keys, phone names and records must never be committed
+coinbase_key*.json
+apex_phone*.json
+.apex_phone.json
+live.json
+live.db*
+live.log*
+trial.db*
+practice.db*
+ApexTrial.zip

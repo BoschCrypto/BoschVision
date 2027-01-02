@@ -5,6 +5,7 @@ description = "Systematic trading bot: paper trading by default, pluggable strat
 requires-python = ">=3.10"
 dependencies = [
     "click>=8.1",
+    "tzdata; sys_platform == 'win32'",
     "pyyaml>=6.0",
     "yfinance>=0.2.40",
     "python-dotenv>=1.0",
@@ -14,7 +15,8 @@ dependencies = [
 [project.optional-dependencies]
 live = ["robin_stocks>=3.1.0"]
 memecoin = ["solders>=0.20", "base58>=2.1", "solana>=0.30", "websockets>=11"]
-dev = ["pytest>=7.4"]
+apex-live = ["PyJWT>=2.8", "cryptography>=42"]
+dev = ["pytest>=7.4", "PyJWT>=2.8", "cryptography>=42"]
 
 [project.scripts]
 hf-bot = "hf_trading_bot.cli:cli"
